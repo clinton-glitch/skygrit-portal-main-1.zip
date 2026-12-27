@@ -10,7 +10,11 @@ export const TOPICS: Topic[] = [
   { id: "requests", name: "Requests", to: "/requests", icon: "requests", about: "Review what passengers have asked for after booking, and approve or decline it.", guides: [
     { title: "Find a request", steps: ["Open Requests.", "Choose All, or a type: Cancellation, Accommodation, Rebooking, Reprotection or Compensation.", "Search, or use Filter to narrow the list.", "Select the request to open it."] },
     { title: "Approve or decline a request", steps: ["Open the request.", "Read the passenger, flight and fare details, and the policy that applies.", "If it needs a closer look first, select Review and give a reason.", "Select Approve or Decline.", "For a refund, check the Refund Value before you confirm. To decline, enter a reason.", "Confirm, then check that the status and Request History have changed."], note: "You can only decide on requests that are Pending, In Progress or in Review." },
+    { title: "Carry out an approved request", steps: ["Open a request that is Approved and select Start processing.", "Choose who is arranging it, such as the payment provider or your own team.", "When it's done, open the request again and select Finish.", "Record what was arranged, or say why it couldn't be completed."], note: "The passenger sees what you record, except the cost to the airline." },
     { title: "Message a passenger", steps: ["Open the request.", "Go to the messages section.", "Type your message and send it. It stays with the request, so your team can follow the conversation."] } ] },
+  { id: "disrupted-passengers", name: "Disrupted Passengers", to: "/passengers", icon: "disrupted-passengers", about: "Choose who can sign in to the passenger app when a flight is disrupted.", guides: [
+    { title: "Upload passengers", steps: ["Open Disrupted Passengers and select Upload Passengers.", "Download the template and fill in one row for each passenger.", "Save it as a CSV file and choose it.", "If any rows need fixing, correct them in your file and choose it again.", "Select Upload."], note: "Uploading the same passenger and flight again updates their details." },
+    { title: "Stop or give back access", steps: ["Find the passenger in the list.", "Open the menu at the end of the row.", "Select Stop access, or Give access again."] } ] },
   { id: "client-management", name: "Client Management", to: "/clients", icon: "client-management", about: "Set up the clients and sales channels you serve, and choose the options each one gets.", guides: [
     { title: "Add a client", steps: ["Open Client Management and select Add New Client.", "Enter the client name and contact email.", "Choose the business unit, sales type and category.", "Select Create Client.", "Open the client to check that the details are right."] },
     { title: "Choose a client's options", steps: ["Open the client and select Client Configuration.", "Turn on the options this client can use: Refund, Rebooking, Reprotection, Compensation or Accommodation.", "Choose a fully automated or semi-automated flow.", "Save your changes."] },
@@ -36,6 +40,7 @@ export const TOPICS: Topic[] = [
   { id: "settings", name: "Settings", to: "/settings", icon: "settings", about: "Set your own preferences, change your password and manage general settings.", guides: [
     { title: "Change your preferences", steps: ["Open Settings.", "Choose your start page and side menu, and the emails you want.", "Select Save Changes."] },
     { title: "Change your password", steps: ["Open Settings and go to Password.", "Enter your current password.", "Enter the new password twice. Each rule is ticked as you meet it.", "Select Change Password."] },
+    { title: "Manage the lists used in dropdowns", steps: ["Open Settings and go to Lists.", "Select Add beside a list to create a new choice.", "Use the pencil to rename one, or the switch to stop it being used."], note: "Turning a choice off doesn't change records that already use it." },
     { title: "Manage general settings", steps: ["Open Settings and go to General.", "Set the time zone, date format, currency and automatic sign-out.", "Select Save Changes. General settings apply to everyone at your airline."] } ] },
 ];
 
@@ -54,7 +59,7 @@ export const FAQS: { group: string; items: [question: string, answer: string][] 
   { group: "Users and access", items: [
     ["Why can't I see a page or a button?", "Your role decides what you can see and do. Ask your administrator to check the role you have been given."],
     ["Should I deactivate or delete a user?", "Deactivate someone who may come back, because you can turn their access on again. Delete only when you are sure, as it can't be undone."],
-    ["I forgot my password. What should I do?", "Ask your Skygrit administrator to reset it. If you know your current password, you can change it yourself in Settings, under Password."] ] },
+    ["I forgot my password. What should I do?", "Choose Forgot password on the log in page and we'll email you a link to set a new one. If you know your current password, you can change it yourself in Settings, under Password."] ] },
 ];
 
 export const FIXES: { title: string; steps: string[]; to: string; link: string }[] = [

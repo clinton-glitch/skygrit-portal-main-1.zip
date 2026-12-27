@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { Check, Clock, FileText, MessageSquare, RotateCcw, SendHorizontal, UserRound, X } from "lucide-react";
+import { ArrangementCard, CompleteModal, StartModal } from "../components/Arrangement";
 import { useToast } from "../components/toast";
 import { BackLink, Button, Card, CardTitle, Chip, FormError, Info, Input, Loading, Modal, ModalActions, PageHeader, StatusDot, TextArea } from "../components/ui";
 import { api } from "../lib/api";
@@ -45,12 +46,15 @@ export default function RequestDetails() {
   const toast = useToast();
   const { data: r, setData, error, reload } = useData<RequestDetail>(`/requests/${id}`);
   const [action, setAction] = useState<Action | null>(null);
+  const [step, setStep] = useState<"start" | "finish" | null>(null);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   if (!r) return <><div className="flex justify-end"><BackLink to="/requests" /></div><Loading error={error} retry={reload} /></>;
 
   const open = ["Pending", "Review", "In Progress"].includes(r.status);
   const total = r.fare?.total;
+
+  const arranged = (next: RequestDetail, m: string) => { setData(next); setStep(null); toast(m); };
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -70,6 +74,8 @@ export default function RequestDetails() {
             <Button className="w-[120px]" look="redOutline" onClick={() => setAction("decline")}><X className="size-4" aria-hidden />Decline</Button>
             <Button className="w-[120px]" look="primary" onClick={() => setAction("approve")}><Check className="size-4" aria-hidden />Approve</Button>
           </>}
+          {r.status === "Approved" && <Button look="primary" onClick={() => setStep("start")}>Start processing</Button>}
+          {r.status === "Processing" && <Button look="primary" onClick={() => setStep("finish")}><Check className="size-4" aria-hidden />Finish</Button>}
         </PageHeader>
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[1.06fr_1fr]">
@@ -95,6 +101,7 @@ export default function RequestDetails() {
           {r.documents.length > 0 && <Card><CardTitle>Supporting Documents</CardTitle><ul className="space-y-3 p-6">{r.documents.map((d, i) => <li key={i} className="flex items-center gap-3 rounded-lg bg-field px-4 py-3"><FileText className="size-4 shrink-0 text-ink-2" aria-hidden /><div className="min-w-0 flex-1"><p className="truncate font-medium">{d.name}</p><p className="text-xs text-muted">{d.size} • Uploaded on {d.at}</p></div><button type="button" onClick={() => toast("File storage isn't connected yet, so this document can't be opened.", true)} className="font-medium text-brand hover:underline">View</button></li>)}</ul></Card>}
         </div>
         <div className="space-y-5">
+          <ArrangementCard request={r} onDone={arranged} />
           <Card><CardTitle>Request History</CardTitle>
             <ol className="space-y-5 p-6">{r.history.map((h, i) => <li key={i} className="flex gap-4"><span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-[#d6e4fb] text-brand"><Clock className="size-4" /></span><div className="text-[13px] leading-5"><p className="text-sm font-semibold">{h.title}</p><p className="text-ink-2">By: {h.by}</p>{h.result && <p>Result: <span className="text-[#c62828]">{h.result}</span></p>}{h.note && <p className="text-ink">Note: {h.note}</p>}<p className="text-muted">{h.at}</p></div></li>)}</ol>
           </Card>
@@ -106,9 +113,11 @@ export default function RequestDetails() {
               </div>
             </Card>
           )}
-          {r.verification && <Card><CardTitle action={r.status === "Approved" ? <Chip>Completed</Chip> : undefined}>Verification</CardTitle><dl className="grid grid-cols-2 gap-x-6 gap-y-5 p-6"><Info label="Verifier">{r.verification.verifier}</Info><Info label="Approver">{r.verification.approver ?? "-"}</Info><Info label="Verification Comment">{r.verification.comment}</Info><Info label="Approval Comment">{r.verification.approverComment ?? "-"}</Info><Info label="Verified On">{r.verification.at}</Info><Info label="Approved On">{r.verification.approvedAt ?? "-"}</Info></dl></Card>}
+          {r.verification && <Card><CardTitle action={["Approved", "Processing", "Completed", "Failed"].includes(r.status) ? <Chip>Completed</Chip> : undefined}>Verification</CardTitle><dl className="grid grid-cols-2 gap-x-6 gap-y-5 p-6"><Info label="Verifier">{r.verification.verifier}</Info><Info label="Approver">{r.verification.approver ?? "-"}</Info><Info label="Verification Comment">{r.verification.comment}</Info><Info label="Approval Comment">{r.verification.approverComment ?? "-"}</Info><Info label="Verified On">{r.verification.at}</Info><Info label="Approved On">{r.verification.approvedAt ?? "-"}</Info></dl></Card>}
         </div>
       </div>
+      {step === "start" && <StartModal request={r} onClose={() => setStep(null)} onDone={arranged} />}
+      {step === "finish" && <CompleteModal request={r} onClose={() => setStep(null)} onDone={arranged} />}
       {action && <ActionModal action={action} request={r} onClose={() => setAction(null)} onDone={(next) => { setData(next); setAction(null); toast(`Request ${r.id} was ${WORDS[action][2]}.`); }} />}
     </>
   );

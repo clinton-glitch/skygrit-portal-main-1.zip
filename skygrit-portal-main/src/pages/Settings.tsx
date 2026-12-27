@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { Check, Circle, Eye, EyeOff } from "lucide-react";
+import ListsSettings from "../components/ListsSettings";
+import PasswordField, { PasswordRules } from "../components/PasswordField";
 import { useToast } from "../components/toast";
-import { Button, Card, CardTitle, FormError, Info, Labeled, Loading, PageHeader, Select, Tabs, Toggle } from "../components/ui";
+import { Button, Card, CardTitle, FormError, Info, Loading, PageHeader, Select, Tabs, Toggle } from "../components/ui";
 import { api } from "../lib/api";
 import { brand } from "../lib/brand";
+import { checkPassword } from "../lib/password";
 import { SETTINGS_TABS, START_PAGES, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
@@ -42,20 +44,6 @@ function Preferences({ start }: { start: MySettings }) {
   );
 }
 
-const RULES: [string, (p: string) => boolean][] = [["At least 8 characters", (p) => p.length >= 8], ["A capital and a small letter", (p) => /[a-z]/.test(p) && /[A-Z]/.test(p)], ["A number", (p) => /\d/.test(p)]];
-
-function PasswordField({ label, value, onChange, auto }: { label: string; value: string; onChange: (v: string) => void; auto: string }) {
-  const [show, setShow] = useState(false);
-  return (
-    <Labeled label={label} required>{(id) => (
-      <span className="relative block">
-        <input id={id} required type={show ? "text" : "password"} autoComplete={auto} value={value} onChange={(e) => onChange(e.target.value)} className="h-12 w-full rounded-lg border border-[#d9dde1] px-4 pr-12 focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none" />
-        <button type="button" aria-label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`} onClick={() => setShow(!show)} className="absolute top-1/2 right-3 -translate-y-1/2 rounded p-1 text-ink-2">{show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}</button>
-      </span>)}
-    </Labeled>
-  );
-}
-
 function Password() {
   const toast = useToast();
   const { busy, error, save } = useSave();
@@ -63,9 +51,8 @@ function Password() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save(async () => {
-      if (!RULES.every(([, ok]) => ok(f.next))) throw new Error("Your new password doesn't meet every rule yet.");
       if (f.next === f.now) throw new Error("Your new password must be different from the current one.");
-      if (f.next !== f.again) throw new Error("The new passwords don't match. Please enter the same one twice.");
+      checkPassword(f.next, f.again);
       /* Connect the real password change here. Nothing is stored in this front-end version. */
       setF({ now: "", next: "", again: "" });
       toast("Your password was changed.");
@@ -76,10 +63,10 @@ function Password() {
       <form onSubmit={submit} className="space-y-5 p-6">
         <PasswordField label="Current Password" auto="current-password" value={f.now} onChange={(now) => setF({ ...f, now })} />
         <div><PasswordField label="New Password" auto="new-password" value={f.next} onChange={(next) => setF({ ...f, next })} />
-          <ul className="mt-3 space-y-1.5 text-[13px]">{RULES.map(([text, ok]) => { const met = ok(f.next); return <li key={text} className={`flex items-center gap-2 ${met ? "text-[#0f7a37]" : "text-muted"}`}>{met ? <Check className="size-4" aria-hidden /> : <Circle className="size-4 p-0.5" aria-hidden />}{text}{met && <span className="sr-only"> (done)</span>}</li>; })}</ul></div>
+          <PasswordRules value={f.next} /></div>
         <PasswordField label="Confirm New Password" auto="new-password" value={f.again} onChange={(again) => setF({ ...f, again })} />
         <FormError>{error}</FormError>
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-1"><p className="text-[13px] text-muted">Forgot your current password? Ask an administrator to reset it.</p><Button type="submit" look="primary" busy={busy} disabled={!f.now || !f.next || !f.again}>Change Password</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-1"><p className="text-[13px] text-muted">Forgot your current password? Log out and choose Forgot password.</p><Button type="submit" look="primary" busy={busy} disabled={!f.now || !f.next || !f.again}>Change Password</Button></div>
       </form>
     </Card>
   );
@@ -109,10 +96,10 @@ export default function Settings() {
   const open = (t: string) => { setTab(t); void mine.reload(); void airline.reload(); };
   return (
     <>
-      <PageHeader title="Settings" sub="Manage your preferences, password and general settings" />
+      <PageHeader title="Settings" sub="Manage your preferences, password, general settings and lists" />
       <Tabs items={SETTINGS_TABS} value={tab} onChange={open} />
       <div className="mt-6 max-w-5xl">
-        {tab === "Password" ? <Password />
+        {tab === "Password" ? <Password /> : tab === "Lists" ? <ListsSettings />
           : tab === "Preferences" ? (mine.data ? <Preferences start={mine.data} /> : <Loading error={mine.error} retry={mine.reload} />)
           : airline.data ? <General start={airline.data} /> : <Loading error={airline.error} retry={airline.reload} />}
       </div>

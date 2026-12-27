@@ -6,6 +6,7 @@ import Icon from "./Icon";
 const ITEMS = [
   ["Dashboard", "/dashboard", "dashboard"],
   ["Requests", "/requests", "requests"],
+  ["Disrupted Passengers", "/passengers", "disrupted-passengers"],
   ["Client Management", "/clients", "client-management"],
   ["Policy Management", "/policies", "policy-management"],
   ["Alert & Notifications", "/notifications", "alert-notifications"],

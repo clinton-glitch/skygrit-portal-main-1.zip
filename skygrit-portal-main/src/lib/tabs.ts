@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 export const REQUEST_TABS = ["All", "Cancellation", "Accommodation", "Rebooking", "Reprotection", "Compensation"];
 export const CLIENT_TABS = ["All", "Indirect Sales", "Corporate", "Non-Corporate"];
 export const HELP_TABS = ["FAQs", "Self-Service", "Contact Us", "My Requests"];
-export const SETTINGS_TABS = ["Preferences", "Password", "General"];
+export const SETTINGS_TABS = ["Preferences", "Password", "General", "Lists"];
 
 /* The pages someone can choose to see first after logging in. */
 export const START_PAGES: Record<string, string> = { Dashboard: "/dashboard", Requests: "/requests", "Client Management": "/clients", "Policy Management": "/policies", "Reports & Analytics": "/reports" };

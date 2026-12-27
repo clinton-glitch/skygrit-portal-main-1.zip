@@ -1,12 +1,12 @@
 import { ROWS, currentStaff, portalData, seedPolicy } from "../mockData/portalData";
-import type { RequestDetail } from "../types";
+import type { Passenger, RequestDetail } from "../types";
 
 /* Front end only: everything is kept in memory and resets when the page is refreshed.
    To connect a backend, replace get, post, put and del with calls to it. The pages can stay as they are. */
 
 type Item = { id: string } & Record<string, unknown>;
 const lists = portalData as unknown as Record<string, Item[]>;
-const PREFIX: Record<string, string> = { clients: "CL", units: "BU", users: "USR", roles: "ROLE", policies: "POL", templates: "TPL", triggers: "TRG", support: "SUP" };
+const PREFIX: Record<string, string> = { clients: "CL", units: "BU", users: "USR", roles: "ROLE", policies: "POL", templates: "TPL", triggers: "TRG", support: "SUP", passengers: "PAX", lists: "LST" };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -19,6 +19,7 @@ function find<T extends { id: string }>(list: T[], id: string): T {
   if (!item) throw new Error("We couldn't find that record.");
   return item;
 }
+const matches = (a: Passenger, b: Partial<Passenger>) => a.pnr === b.pnr && a.flight === b.flight && (a.ticket && b.ticket ? a.ticket === b.ticket : `${a.first} ${a.last}`.toLowerCase() === `${b.first} ${b.last}`.toLowerCase());
 const split = (path: string) => { const [route, search = ""] = path.split("?"); return { parts: route.split("/").filter(Boolean), query: new URLSearchParams(search) }; };
 
 function passengers(method: string, value: string) {
@@ -44,6 +45,8 @@ export const api = {
   get: async <T,>(path: string): Promise<T> => {
     const { parts: [area, id], query } = split(path);
     if (area === "dashboard") return reply({ totals: portalData.totals, pending: portalData.requests.filter((r) => r.status === "Pending").slice(0, 5), activity: portalData.activity });
+    /* Sample links: any token works, except "expired" or none at all. */
+    if (area === "auth") return reply({ valid: !["none", "expired"].includes(id), email: "a*****@example.com" });
     if (area === "notify") return reply(passengers(query.get("method") ?? "", query.get("value") ?? ""));
     return reply(id ? find(lists[area], id) : lists[area]);
   },
@@ -52,7 +55,15 @@ export const api = {
     const { parts: [area, id, action] } = split(path);
     if (area === "requests") {
       const r = find(portalData.requests, id);
-      if (action === "messages") r.messages.push({ from: "staff", text: (body as { text: string }).text, at: longTime() });
+      if (action === "process") {
+        r.status = "Processing";
+        r.processing = { ...(body as { handler: string; reference: string; note: string }), by: currentStaff.name, at: longTime() };
+        r.history.push({ title: "Processing started", by: currentStaff.name, note: `Arranged by: ${r.processing.handler}`, at: longTime() });
+      } else if (action === "complete") {
+        const { outcome, arranged, note } = body as { outcome: "Completed" | "Failed"; arranged?: Record<string, string>; note?: string };
+        r.status = outcome; r.arranged = arranged; r.failure = note;
+        r.history.push({ title: outcome === "Completed" ? "Request completed" : "Request couldn't be completed", by: currentStaff.name, note, at: longTime() });
+      } else if (action === "messages") r.messages.push({ from: "staff", text: (body as { text: string }).text, at: longTime() });
       else decide(r, body as Parameters<typeof decide>[1]);
       return reply(r);
     }
@@ -60,6 +71,18 @@ export const api = {
       const { recipients, channels, template } = body as { recipients: { email: string; phone: string }[]; channels: string[]; template?: string };
       for (const p of recipients) for (const channel of channels) portalData.deliveries.unshift({ id: crypto.randomUUID(), template: template ?? "Instant Notification", recipient: channel === "Email" ? p.email : p.phone, channel, status: "Pending", sentAt: time(), deliveredAt: "-" });
       return reply({ queued: recipients.length * channels.length });
+    }
+    if (area === "auth") return reply({ ok: true });
+    if (area === "passengers") {
+      /* A passenger already on the list for the same flight is updated instead of added twice. */
+      let added = 0, updated = 0;
+      const list = portalData.passengers;
+      for (const p of (body as { passengers: Omit<Passenger, "id" | "status" | "updated">[] }).passengers) {
+        const known = list.find((x) => matches(x, p));
+        if (known) { Object.assign(known, p, { updated: today() }); updated++; }
+        else { list.unshift({ ...p, id: `PAX-${crypto.randomUUID()}`, status: "Active", updated: today() }); added++; }
+      }
+      return reply({ added, updated });
     }
     const fields = body as Record<string, string>;
     const defaults: Record<string, object> = {
