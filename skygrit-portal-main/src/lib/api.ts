@@ -24,8 +24,8 @@ const split = (path: string) => { const [route, search = ""] = path.split("?"); 
 function passengers(method: string, value: string) {
   const codes = ["X7B9Q2", "K4M8TR", "P2H6WN", "R9D3LC", "B5V7JX", "T8F2GK", "M3Z6YP", "H7Q4SD", "W2N9BE", "L6C5RA"];
   const v = value.trim().toLowerCase();
-  return ROWS.map(([date, name, email, amount], i) => ({ pnr: codes[i], date, name, email, phone: `+23480${i}1234567`, reference: "AC48721", ticketClass: ["Yanky", "Mike", "X-Ray"][i] ?? "Yanky", ticketType: "Individual", amount }))
-    .filter((p) => (method === "Flight Number" ? v === "ark123b" : method === "PNR" ? p.pnr.toLowerCase() === v : p.email === v || p.phone === v));
+  return ROWS.map(([date, name, email, amount], i) => ({ pnr: codes[i], ticket: `08523456789${pad(i + 1)}`, date, name, email, phone: `+23480${i}1234567`, reference: "AC48721", ticketClass: ["Yanky", "Mike", "X-Ray"][i] ?? "Yanky", ticketType: "Individual", amount }))
+    .filter((p) => (method === "Flight Number" ? v === "wb123" : method === "PNR/Ticket Number" ? p.pnr.toLowerCase() === v || p.ticket === v : p.email === v || p.phone === v));
 }
 
 function decide(r: RequestDetail, body: { action: "approve" | "decline" | "review"; value?: number; comment?: string }) {

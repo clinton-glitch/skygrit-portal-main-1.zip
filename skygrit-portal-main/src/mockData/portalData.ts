@@ -1,5 +1,4 @@
 /* Sample data from the Figma file. Replace it with real data when the backend is ready. */
-import { airline } from "../lib/brand";
 import type { Activity, AuditEntry, Channel, Client, Delivery, Field, Policy, RequestDetail, RequestRow, Role, Section, Setting, Status, Template, Trigger, Unit, User } from "../types";
 
 export const currentStaff = { name: "Arike Motunde", first: "Arike", initials: "AM", role: "Admin Officer" };
@@ -19,8 +18,8 @@ function bookingInfo(...[ref, pnr, ticket, trip, status, flight, cabin, fare, se
     Ticket Number|${ticket}
     Trip Type|${trip}
     Booking Status|${status}
-    Airline Name|Aero
-    Airline Code|W3
+    Airline Name|RwandAir
+    Airline Code|WB
     Flight Number|${flight}
     Cabin Type|${cabin}
     Fare/Ticket Class|${fare}
@@ -45,7 +44,7 @@ function detailSections(r: RequestRow): Section[] {
   const info = passengerInfo(r.customer, r.email, r.phone);
   switch (r.type) {
     case "Accommodation": return [info,
-      bookingInfo("BC59832", "GHIJKL", "0852345678902", "Round-trip", "Disrupted", "W3 205", "Economy", "Saver", "22C", "23kg", LOS, "LOS", "Port Harcourt International Airport", "PHC", "November 14, 2023", "14:00", "15:30"),
+      bookingInfo("BC59832", "GHIJKL", "0852345678902", "Round-trip", "Disrupted", "WB 205", "Economy", "Saver", "22C", "23kg", LOS, "LOS", "Port Harcourt International Airport", "PHC", "November 14, 2023", "14:00", "15:30"),
       { title: "Disruption Information", fields: F(`Disruption Type|Flight Cancellation
         Disruption Duration|18 Hours
         Disruption Date|November 14, 2023
@@ -65,7 +64,7 @@ function detailSections(r: RequestRow): Section[] {
         Airport Transfer|Yes
         Pickup Location|LOS Terminal 1
         Drop-off Location|Eko Hotel
-        Transport Vendor|Aero Ground Services
+        Transport Vendor|RwandAir Ground Services
         Vehicle Type|Sedan
         Lounge Access|Yes
         Internet Access|Yes
@@ -74,9 +73,9 @@ function detailSections(r: RequestRow): Section[] {
         Provider|Eko Hotel & Suites
         Accommodation Cost|₦${r.amount.toLocaleString("en-NG")}`) }];
     case "Rebooking": return [info,
-      bookingInfo("CD70943", "MNOPQR", "0852345678903", "One-way", "Disrupted", "W3 310", "Economy", "Flex", "5B", "30kg", LOS, "LOS", "Mallam Aminu Kano International Airport", "KAN", "November 13, 2023", "09:00", "11:00"),
+      bookingInfo("CD70943", "MNOPQR", "0852345678903", "One-way", "Disrupted", "WB 310", "Economy", "Flex", "5B", "30kg", LOS, "LOS", "Mallam Aminu Kano International Airport", "KAN", "November 13, 2023", "09:00", "11:00"),
       { title: "Flight Information", compare: [
-        { title: "Current Flight", tone: "red", fields: F(`Flight Number|W3 310
+        { title: "Current Flight", tone: "red", fields: F(`Flight Number|WB 310
           Departure Airport|${LOS} (LOS)
           Arrival Airport|Mallam Aminu Kano International Airport (KAN)
           Departure Date|November 13, 2023
@@ -87,7 +86,7 @@ function detailSections(r: RequestRow): Section[] {
           Fare Class|Flex
           Seat|5B
           Baggage|30kg`) },
-        { title: "New Flight", tone: "green", fields: F(`Flight Number|W3 315
+        { title: "New Flight", tone: "green", fields: F(`Flight Number|WB 315
           Departure Airport|${LOS} (LOS)
           Arrival Airport|Mallam Aminu Kano International Airport (KAN)
           Departure Date|November 14, 2023
@@ -107,18 +106,18 @@ function detailSections(r: RequestRow): Section[] {
         Payment Status|Paid
         Refund Eligibility|Not Eligible`) }];
     case "Reprotection": return [info,
-      bookingInfo("DE81054", "STUVWX", "0852345678904", "Round-trip", "Disrupted", "W3 420", "Business", "Business Flex", "2A", "40kg", LOS, "LOS", "Abuja Airport", "ABV", "November 12, 2023", "16:00", "17:00"),
+      bookingInfo("DE81054", "STUVWX", "0852345678904", "Round-trip", "Disrupted", "WB 420", "Business", "Business Flex", "2A", "40kg", LOS, "LOS", "Abuja Airport", "ABV", "November 12, 2023", "16:00", "17:00"),
       { title: "Original vs. Reprotected Flight", compare: [
-        { title: "Original Flight", tone: "red", fields: F(`Airline|Aero (W3)
-          Flight Number|W3 420
+        { title: "Original Flight", tone: "red", fields: F(`Airline|RwandAir (WB)
+          Flight Number|WB 420
           Departure|${LOS} (LOS)
           Arrival|Abuja Airport (ABV)
           Departure Date/Time|November 12, 2023 16:00
           Arrival Date/Time|November 12, 2023 17:00
           Cabin|Business
           Fare Class|Business Flex`) },
-        { title: "Reprotected Flight", tone: "green", fields: F(`New Airline|Aero (W3)
-          New Flight Number|W3 425
+        { title: "Reprotected Flight", tone: "green", fields: F(`New Airline|RwandAir (WB)
+          New Flight Number|WB 425
           Interline/Codeshare|No
           New Departure|${LOS} (LOS)
           New Arrival|Abuja Airport (ABV)
@@ -135,9 +134,9 @@ function detailSections(r: RequestRow): Section[] {
         Compensation Eligibility|Eligible
         Compensation Value|₦50,000`) }];
     case "Compensation": return [info,
-      bookingInfo("IJ36509", "WXYZAB", "0852345678909", "One-way", "Confirmed", "W3 970", "Economy", "Economy Saver", "20A", "23kg", "Nnamdi Azikiwe International Airport", "ABV", LOS, "LOS", "November 7, 2023", "15:00", "16:00"),
+      bookingInfo("IJ36509", "WXYZAB", "0852345678909", "One-way", "Confirmed", "WB 970", "Economy", "Economy Saver", "20A", "23kg", "Nnamdi Azikiwe International Airport", "ABV", LOS, "LOS", "November 7, 2023", "15:00", "16:00"),
       { title: "Disruption Information", fields: F(`Disruption Type|Denied Boarding
-        Disruption Date|November 7, 2023`), note: { label: "Disruption Remarks", value: "Passenger denied boarding due to overbooking on W3 970." } },
+        Disruption Date|November 7, 2023`), note: { label: "Disruption Remarks", value: "Passenger denied boarding due to overbooking on WB 970." } },
       { title: "Compensation Claim Information", fields: F(`Claim Reference ID|${r.id.replace("REQ", "CMP")}
         Compensation Reason|Denied Boarding
         Claim Submission Date|November 7, 2023
@@ -147,7 +146,7 @@ function detailSections(r: RequestRow): Section[] {
         Compensation SLA/TAT|5 Business Days
         Payment Method|Voucher`) }];
     default: return [info,
-      bookingInfo("AC48721", "ABCDEF", "0852345678901", "One-way", "Confirmed", "W3 101", "Economy", "Yanky", "12A", "23kg", LOS, "LOS", "Nnamdi Azikiwe International Airport", "ABV", "December 10, 2023", "07:00", "08:00"),
+      bookingInfo("AC48721", "ABCDEF", "0852345678901", "One-way", "Confirmed", "WB 101", "Economy", "Yanky", "12A", "23kg", LOS, "LOS", "Nnamdi Azikiwe International Airport", "ABV", "December 10, 2023", "07:00", "08:00"),
       { title: "Request Details", fields: F(`Request ID|${r.id}
         Flight Date|December 10, 2023
         Ticket Class|Yanky
@@ -299,5 +298,4 @@ const data = {
   audit: { users: [currentStaff, ...AUDIT_USERS.map((name, i) => ({ name, role: i ? "Compliance Officer" : "Admin Officer" }))].map(({ name, role }) => ({ name, role })), entries: seedAudit() },
 };
 
-/* RwandAir uses the same samples with its own name and flight codes. */
-export const portalData: typeof data = airline === "rwandair" ? JSON.parse(JSON.stringify(data).replace(/\bW3\b/g, "WB").replace(/\bAero\b/g, "RwandAir")) : data;
+export const portalData = data;
