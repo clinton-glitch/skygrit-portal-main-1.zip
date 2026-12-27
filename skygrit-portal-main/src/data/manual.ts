@@ -1,0 +1,67 @@
+/* The words for the User Manual and Help & Support pages. They follow section 18 of the Airline Control Panel document,
+   with the button names that staff see on each page. When a page changes, update its guide here. */
+export interface Guide { title: string; steps: string[]; note?: string }
+export interface Topic { id: string; name: string; to: string; icon: string; about: string; guides: Guide[] }
+
+export const TOPICS: Topic[] = [
+  { id: "dashboard", name: "Dashboard", to: "/dashboard", icon: "dashboard", about: "See the day's activity and passenger requests in one place, and spot what needs attention first.", guides: [
+    { title: "Check what needs attention", steps: ["Log in. The Dashboard opens first.", "Read the four totals at the top: refunds, pending approvals, cancellations and settled amount.", "Look at Pending Approvals for requests that are waiting for a decision.", "Select Review beside a request to open it.", "Check Recent Activity to see what has just happened."], note: "The bell at the top of every page shows how many approvals are waiting." },
+    { title: "Compare request trends", steps: ["Go to Request Trends on the Dashboard.", "Choose Weekly, Monthly or Yearly.", "Use the switch to change between percentages and numbers."] } ] },
+  { id: "requests", name: "Requests", to: "/requests", icon: "requests", about: "Review what passengers have asked for after booking, and approve or decline it.", guides: [
+    { title: "Find a request", steps: ["Open Requests.", "Choose All, or a type: Cancellation, Accommodation, Rebooking, Reprotection or Compensation.", "Search, or use Filter to narrow the list.", "Select the request to open it."] },
+    { title: "Approve or decline a request", steps: ["Open the request.", "Read the passenger, flight and fare details, and the policy that applies.", "If it needs a closer look first, select Review and give a reason.", "Select Approve or Decline.", "For a refund, check the Refund Value before you confirm. To decline, enter a reason.", "Confirm, then check that the status and Request History have changed."], note: "You can only decide on requests that are Pending, In Progress or in Review." },
+    { title: "Message a passenger", steps: ["Open the request.", "Go to the messages section.", "Type your message and send it. It stays with the request, so your team can follow the conversation."] } ] },
+  { id: "client-management", name: "Client Management", to: "/clients", icon: "client-management", about: "Set up the clients and sales channels you serve, and choose the options each one gets.", guides: [
+    { title: "Add a client", steps: ["Open Client Management and select Add New Client.", "Enter the client name and contact email.", "Choose the business unit, sales type and category.", "Select Create Client.", "Open the client to check that the details are right."] },
+    { title: "Choose a client's options", steps: ["Open the client and select Client Configuration.", "Turn on the options this client can use: Refund, Rebooking, Reprotection, Compensation or Accommodation.", "Choose a fully automated or semi-automated flow.", "Save your changes."] },
+    { title: "Edit or delete a client", steps: ["Find the client in the list.", "Open the menu at the end of the row.", "Select Edit to change the details, or Delete to remove the client."], note: "Deleting a client also removes its workflow settings, and can't be undone." } ] },
+  { id: "policy-management", name: "Policy Management", to: "/policies", icon: "policy-management", about: "Decide who qualifies for what, by client, route, cabin and ticket class.", guides: [
+    { title: "Create a policy", steps: ["Open Policy Management and select New Policy.", "Choose a general policy, or one for a specific client.", "Choose the route: Domestic, International or Regional.", "Choose the cabin type.", "Select Create Policy.", "Open the policy and set the rules for each ticket class and option."] },
+    { title: "Set up upgrades, downgrades and partner sharing", steps: ["Open Policy Management and select Upgrade and Downgrade Setup.", "Select Add Upgrade, then choose the cabins, base fare and partner.", "Check the downgrade rates.", "Select Save Changes."], note: "An upgrade always goes to a higher cabin." },
+    { title: "Change or deactivate a policy", steps: ["Open the policy.", "Select Edit to change a rule, then save it.", "To stop using the policy, open its actions menu and select Deactivate Policy."] } ] },
+  { id: "alert-notifications", name: "Alert & Notifications", to: "/notifications", icon: "alert-notifications", about: "Write the messages passengers receive, decide when they are sent, and check that they arrive.", guides: [
+    { title: "Create a message template", steps: ["Open Alert & Notifications and select New Template.", "Enter a name, and choose the category and client.", "Choose the channels and write the message.", "Select Publish Template, or Save as Draft to finish it later."] },
+    { title: "Send messages automatically", steps: ["Go to Triggers & Rules and select New Trigger.", "Choose the event and when to send.", "Choose the template and channels.", "Select Save Trigger Rule."] },
+    { title: "Send a message now", steps: ["Select Instant Notification.", "Find passengers by flight number, PNR or ticket number, or email or phone number.", "Tick one passenger, or several.", "Write the message and choose the channels.", "Send it, then follow it in Delivery & Analytics."] } ] },
+  { id: "reports-analytics", name: "Reports & Analytics", to: "/reports", icon: "reports-analytics", about: "View and download reports on disruptions, refunds and settlements.", guides: [
+    { title: "View and download a report", steps: ["Open Reports & Analytics.", "Choose the report you need from the tabs.", "Use the filters where they are available.", "Read the results.", "Select Export CSV to work with the figures, or Export PDF to share them."] } ] },
+  { id: "user-management", name: "User Management", to: "/users", icon: "user-management", about: "Add staff, and control what each person can see and do.", guides: [
+    { title: "Add a user", steps: ["Open User Management and select Add New User.", "Enter the person's full name and email address.", "Assign a role.", "Select Create User."] },
+    { title: "Pause or remove a user", steps: ["Find the person in the list.", "Open the menu at the end of the row.", "Select Deactivate to pause their access, or Delete to remove them."], note: "Deactivate someone who may come back. Deleting can't be undone." },
+    { title: "Create a role", steps: ["Select Manage Roles, then Add New Role.", "Name the role and tick what it can do.", "Select Create Role. You can now assign it to users."] } ] },
+  { id: "audit-trail", name: "Audit Trail", to: "/audit", icon: "audit-trail", about: "Trace who did what, and when.", guides: [
+    { title: "Check someone's activity", steps: ["Open Audit Trail.", "Choose User Activity Log, or Policy Activity Log for policy changes only.", "Search for the person and select their name.", "Open a date to see each action and its time.", "Select Download Report to keep a copy."] } ] },
+  { id: "help-support", name: "Help & Support", to: "/help", icon: "help-support", about: "Find a quick answer, fix a common problem or contact the Skygrit team.", guides: [
+    { title: "Get help", steps: ["Open Help & Support and look through the FAQs.", "Go to Self-Service to fix a common problem yourself.", "If you still need help, select New Support Request.", "Say what happened, choose the module and send it.", "Follow its progress in My Requests."] } ] },
+  { id: "settings", name: "Settings", to: "/settings", icon: "settings", about: "Set your own preferences, change your password and manage general settings.", guides: [
+    { title: "Change your preferences", steps: ["Open Settings.", "Choose your start page and side menu, and the emails you want.", "Select Save Changes."] },
+    { title: "Change your password", steps: ["Open Settings and go to Password.", "Enter your current password.", "Enter the new password twice. Each rule is ticked as you meet it.", "Select Change Password."] },
+    { title: "Manage general settings", steps: ["Open Settings and go to General.", "Set the time zone, date format, currency and automatic sign-out.", "Select Save Changes. General settings apply to everyone at your airline."] } ] },
+];
+
+export const FAQS: { group: string; items: [question: string, answer: string][] }[] = [
+  { group: "Requests", items: [
+    ["Which requests can I approve or decline?", "Any request that is Pending, In Progress or in Review. Once a request is approved, declined or cancelled, the buttons no longer show."],
+    ["What does Review do?", "It marks a request as needing a closer look before a decision. You give a reason, and it is added to the request's history for your team."],
+    ["Can I change the refund amount?", "Yes. When you approve a refund you can lower the Refund Value. It can't be more than the amount requested."] ] },
+  { group: "Clients and policies", items: [
+    ["What is the difference between a general and a specific policy?", "A general policy covers a type of client, such as direct sales. A specific policy covers one named client, such as a company you have an agreement with."],
+    ["What happens when I deactivate a policy?", "It stops being used but stays in the list, so you can activate it again later."],
+    ["Why can't I choose Economy as an upgrade?", "An upgrade always goes to a higher cabin, so only Business Class and First Class can be chosen."] ] },
+  { group: "Notifications", items: [
+    ["Which channels can I use to message passengers?", "Email, SMS and WhatsApp. You can manage each one in Alert & Notifications, under Channel Settings."],
+    ["How do I know if a message arrived?", "Open Alert & Notifications and go to Delivery & Analytics. Each message shows as Pending, Delivered or Failed."] ] },
+  { group: "Users and access", items: [
+    ["Why can't I see a page or a button?", "Your role decides what you can see and do. Ask your administrator to check the role you have been given."],
+    ["Should I deactivate or delete a user?", "Deactivate someone who may come back, because you can turn their access on again. Delete only when you are sure, as it can't be undone."],
+    ["I forgot my password. What should I do?", "Ask your Skygrit administrator to reset it. If you know your current password, you can change it yourself in Settings, under Password."] ] },
+];
+
+export const FIXES: { title: string; steps: string[]; to: string; link: string }[] = [
+  { title: "A list looks out of date", steps: ["Select Refresh above the list.", "Clear any filters that are still on.", "Reload the page if it still looks wrong."], to: "/requests", link: "Go to Requests" },
+  { title: "A passenger didn't get a message", steps: ["Find the message in Delivery & Analytics.", "If it shows Failed, check the email address or phone number.", "Send it again with Instant Notification."], to: "/notifications/delivery", link: "Go to Delivery & Analytics" },
+  { title: "A colleague can't log in", steps: ["Find the person in User Management.", "Check that their status is Active and their email is correct.", "Activate them if they were deactivated."], to: "/users", link: "Go to User Management" },
+  { title: "A policy isn't being applied", steps: ["Open the policy and check that it is Active.", "Check its client, route and cabin.", "Look for a more specific policy for the same client."], to: "/policies", link: "Go to Policy Management" },
+];
+
+export const CONTACT = { email: "partnerships@juneinfra.com", phone: "0705 024 7379", tel: "+2347050247379", whatsapp: "https://wa.me/2347050247379", address: "3, Alafia Street, Coker-Aguda, Surulere, Lagos, Nigeria" };

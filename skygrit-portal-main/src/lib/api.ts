@@ -6,7 +6,7 @@ import type { RequestDetail } from "../types";
 
 type Item = { id: string } & Record<string, unknown>;
 const lists = portalData as unknown as Record<string, Item[]>;
-const PREFIX: Record<string, string> = { clients: "CL", units: "BU", users: "USR", roles: "ROLE", policies: "POL", templates: "TPL", triggers: "TRG" };
+const PREFIX: Record<string, string> = { clients: "CL", units: "BU", users: "USR", roles: "ROLE", policies: "POL", templates: "TPL", triggers: "TRG", support: "SUP" };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -68,11 +68,12 @@ export const api = {
       users: { status: "Active" },
       policies: area === "policies" ? seedPolicy("", fields.name, "Active", fields.description, fields.route, fields.cabin, fields.client) : {},
       templates: { sent: 0, versions: [{ version: "1.0", note: "Initial version", updated: today(), by: "admin@skygrit.com", subject: fields.subject, body: fields.body }] },
+      support: { status: "Pending" },
       triggers: { active: true, last: "Never" },
     };
     const next = Math.max(0, ...lists[area].map((x) => Number(x.id.split("-")[1]))) + 1;
     const item = { ...defaults[area], ...body, id: `${PREFIX[area]}-${next}`, updated: today() };
-    if (area === "clients" || area === "users") lists[area].unshift(item); else lists[area].push(item);
+    if (["clients", "users", "support"].includes(area)) lists[area].unshift(item); else lists[area].push(item);
     return reply(item);
   },
 

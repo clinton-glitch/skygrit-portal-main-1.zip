@@ -2,7 +2,7 @@
 import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { generalName, policyName, startingOptions } from "../lib/clientRules";
-import type { Activity, AuditEntry, Channel, Client, Delivery, Field, Policy, RequestDetail, RequestRow, Role, Section, Setting, Status, Template, Trigger, Unit, User } from "../types";
+import type { AirlineSettings, MySettings, SupportRequest, Activity, AuditEntry, Channel, Client, Delivery, Field, Policy, RequestDetail, RequestRow, Role, Section, Setting, Status, Template, Trigger, Unit, User } from "../types";
 
 export const currentStaff = { name: "Arike Motunde", first: "Arike", initials: "AM", role: "Admin Officer" };
 
@@ -312,9 +312,18 @@ function seedAudit(): AuditEntry[] {
 
 const activity: Activity[] = [["cancel", "New cancellation request", "Customer requested cancellation for booking #AC3872."], ["policy", "Refund policy updated", "Admin user modified the refund policy for economy class tickets."]].flatMap((a, i) => [0, 2, 4].map((h) => ({ kind: a[0] as Activity["kind"], title: a[1], text: a[2], hours: i + h + 1 }))).sort((a, b) => a.hours - b.hours).slice(0, 5).map(({ hours, ...a }) => ({ ...a, at: new Date(Date.now() - hours * 3600e3).toISOString() }));
 
+/* ------------------------------------------------------ support and settings */
+
+const support: SupportRequest[] = [
+  { id: "SUP-1002", subject: "Add Kinyarwanda to our message templates", module: "Alert & Notifications", priority: "Normal", status: "In Progress", updated: "2026-12-22", details: "We would like to send flight delay messages in Kinyarwanda as well as English." },
+  { id: "SUP-1001", subject: "How do I give a new officer access?", module: "User Management", priority: "Normal", status: "Completed", updated: "2026-12-15", details: "A new refund officer has joined and needs to approve requests.", reply: "Add them in User Management and assign the Refund Manager role. They can then review, approve and decline requests." },
+];
+const mySettings: MySettings = { id: "me", start: "Dashboard", menu: "Icons and names", approvals: true, policies: false, weekly: true };
+const airlineSettings: AirlineSettings = { id: "airline", zone: "Kigali (GMT+2)", dates: "27 Dec 2026", currency: "Nigerian naira (₦)", signOut: "30 minutes" };
+
 const data = {
   totals: { refunds: 1284, pending: 42, cancellations: 876, settled: 534000 },
-  requests: seedRequests(), clients, units, users, roles, policies, settings, templates, triggers, channels, deliveries, activity,
+  requests: seedRequests(), clients, units, users, roles, policies, settings, templates, triggers, channels, deliveries, activity, support, preferences: [mySettings, airlineSettings],
   audit: { users: [currentStaff, ...AUDIT_USERS.map((name, i) => ({ name, role: i ? "Compliance Officer" : "Admin Officer" }))].map(({ name, role }) => ({ name, role })), entries: seedAudit() },
 };
 

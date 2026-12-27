@@ -48,3 +48,7 @@ export interface AuditEntry { user: string; activity: string; description: strin
 export interface Delivery { id: string; template: string; recipient: string; channel: string; status: string; sentAt: string; deliveredAt: string }
 export type ApprovalLevel = { name: string; approver: "Department" | "User"; target: string };
 export interface Setting { id: string; rows?: string[][]; type?: string; notify?: boolean; levels?: ApprovalLevel[] }
+
+export interface SupportRequest { id: string; subject: string; module: string; priority: string; details: string; status: string; updated: string; reply?: string }
+export interface MySettings { id: string; start: string; menu: string; approvals: boolean; policies: boolean; weekly: boolean }
+export interface AirlineSettings { id: string; zone: string; dates: string; currency: string; signOut: string }

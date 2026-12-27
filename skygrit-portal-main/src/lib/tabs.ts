@@ -2,6 +2,11 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 export const REQUEST_TABS = ["All", "Cancellation", "Accommodation", "Rebooking", "Reprotection", "Compensation"];
 export const CLIENT_TABS = ["All", "Indirect Sales", "Corporate", "Non-Corporate"];
+export const HELP_TABS = ["FAQs", "Self-Service", "Contact Us", "My Requests"];
+export const SETTINGS_TABS = ["Preferences", "Password", "General"];
+
+/* The pages someone can choose to see first after logging in. */
+export const START_PAGES: Record<string, string> = { Dashboard: "/dashboard", Requests: "/requests", "Client Management": "/clients", "Policy Management": "/policies", "Reports & Analytics": "/reports" };
 
 /* "Indirect Sales" becomes "indirect-sales". */
 export const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

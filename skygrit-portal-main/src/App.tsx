@@ -20,8 +20,10 @@ import Reports from './pages/Reports'
 import Users from './pages/Users'
 import Roles from './pages/Roles'
 import Audit from './pages/Audit'
-import NotReady from './pages/NotReady'
-import { CLIENT_TABS, REQUEST_TABS, slug } from './lib/tabs'
+import Help from './pages/Help'
+import Manual from './pages/Manual'
+import Settings from './pages/Settings'
+import { CLIENT_TABS, HELP_TABS, REQUEST_TABS, SETTINGS_TABS, slug } from './lib/tabs'
 
 function App() {
   const { pathname, state } = useLocation()
@@ -64,9 +66,11 @@ function App() {
           <Route path="/users" element={<Users />} />
           <Route path="/users/roles" element={<Roles />} />
           <Route path="/audit/:tab?" element={<Audit />} />
-          <Route path="/help" element={<NotReady title="Help & Support" />} />
-          <Route path="/manual" element={<NotReady title="User Manual" />} />
-          <Route path="/settings" element={<NotReady title="Settings" />} />
+          <Route path="/help" element={<Help />} />
+          {HELP_TABS.slice(1).map((t) => <Route key={t} path={`/help/${slug(t)}`} element={<Help />} />)}
+          <Route path="/manual/:topic?" element={<Manual />} />
+          <Route path="/settings" element={<Settings />} />
+          {SETTINGS_TABS.slice(1).map((t) => <Route key={t} path={`/settings/${slug(t)}`} element={<Settings />} />)}
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

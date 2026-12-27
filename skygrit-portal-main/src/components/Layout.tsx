@@ -3,13 +3,13 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Headbar from "./Headbar";
 import { useData } from "../lib/useData";
-import { currentStaff } from "../mockData/portalData";
-import type { Dashboard } from "../types";
+import { currentStaff, portalData } from "../mockData/portalData";
+import type { Dashboard, MySettings } from "../types";
 
 export default function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [mini, setMini] = useState(false);
+  const [mini, setMini] = useState(() => (portalData.preferences[0] as MySettings).menu === "Icons only");
   const [open, setOpen] = useState(false);
   const { data, reload } = useData<Dashboard>("/dashboard");
 

@@ -1,8 +1,7 @@
 import { NavLink } from "react-router-dom";
 import skygrit from "../assets/skygrit-logo-white.png";
 import { brand } from "../lib/brand";
-
-const ICONS = import.meta.glob<string>("../assets/icons/*.svg", { eager: true, query: "?url", import: "default" });
+import Icon from "./Icon";
 
 const ITEMS = [
   ["Dashboard", "/dashboard", "dashboard"],
@@ -17,11 +16,6 @@ const ITEMS = [
   ["User Manual", "/manual", "user-manual"],
   ["Settings", "/settings", "settings"],
 ];
-
-/* The icons are single-colour SVGs from Figma, tinted with the text colour. */
-const Icon = ({ name, size = 24 }: { name: string; size?: number }) => (
-  <span aria-hidden className="shrink-0 bg-current" style={{ width: size, height: size, mask: `url("${ICONS[`../assets/icons/${name}.svg`]}") center / contain no-repeat` }} />
-);
 
 interface SidebarProps { mini: boolean; open: boolean; onCollapse: () => void; onNavigate: () => void; onLogout: () => void }
 

@@ -5,6 +5,9 @@ import plane from "../assets/login-plane.jpg";
 import skygrit from "../assets/skygrit-logo.png";
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Input, Labeled } from "../components/ui";
+import { START_PAGES } from "../lib/tabs";
+import { portalData } from "../mockData/portalData";
+import type { MySettings } from "../types";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -15,7 +18,8 @@ export default function Login() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    navigate("/dashboard");
+    const me = portalData.preferences[0] as MySettings;
+    navigate(START_PAGES[me.start] ?? "/dashboard");
   }
 
   return (
