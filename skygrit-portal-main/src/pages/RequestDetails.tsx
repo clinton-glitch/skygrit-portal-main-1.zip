@@ -84,7 +84,7 @@ export default function RequestDetails() {
           <Card><CardTitle>Client and Policy</CardTitle>
             <dl className="grid gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
               <Info label="Client">{r.client ? <Link to={`/clients/${r.client.id}`} className="text-brand hover:underline">{r.client.name}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info>
-              <Info label="Client Type">{r.client?.type ?? "-"}</Info>
+              <Info label="Client Segment">{r.client?.segment ?? "-"}</Info>
               <Info label="Policy ID">{r.policy ? <Link to={`/policies/${r.policy.id}`} className="text-brand hover:underline">{r.policy.id}</Link> : "-"}</Info>
               <Info label="Policy Name">{r.policy?.name ?? "-"}</Info>
             </dl>

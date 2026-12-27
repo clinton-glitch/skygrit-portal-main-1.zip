@@ -8,7 +8,7 @@ export interface RequestRow {
 }
 export interface RequestDetail extends RequestRow {
   /* The client the passenger booked under (an agent, a company or a general client). Null when the airline's data doesn't say. */
-  client: { id: string; name: string; type: string } | null;
+  client: { id: string; name: string; type: string; segment: string } | null;
   /* The policy that worked out this request. */
   policy: { id: string; name: string } | null;
   sections: Section[];
@@ -36,6 +36,8 @@ export interface User { id: string; name: string; email: string; role: string; s
 export interface Passenger {
   id: string; pnr: string; ticket: string; first: string; last: string; email: string; phone: string; flight: string; from: string; to: string; departs: string;
   disruption: string; cabin: string; ticketClass: string; status: "Active" | "Inactive"; updated: string;
+  /* Domestic, International or Regional, and the client booked under. Empty when the airline didn't say. Together with the cabin they decide the policy. */
+  flightType: string; clientId: string;
 }
 export interface ListItem { id: string; list: string; label: string; code: string; active: boolean }
 export interface Role { id: string; name: string; permissions: Record<string, string[]> }

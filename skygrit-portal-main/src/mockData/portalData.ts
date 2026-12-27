@@ -3,6 +3,7 @@ import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { startingCabinRates } from "../lib/cabins";
 import { generalName, policyName, startingOptions } from "../lib/clientRules";
+import { clientSegment, findPolicy } from "../lib/policyMatch";
 import type { Activity, AirlineSettings, AuditEntry, Channel, Client, Delivery, Field, ListItem, MySettings, Passenger, Policy, RequestDetail, Role, Section, Setting, Status, SupportRequest, Template, Trigger, Unit, User } from "../types";
 
 export const currentStaff = { name: "Arike Motunde", first: "Arike", initials: "AM", role: "Admin Officer" };
@@ -183,9 +184,10 @@ function seedRequests() {
   const add = (n: number, row: (typeof ROWS)[0], type: string, status: Status) => {
     const [date, customer, email, amount, unit] = row;
     /* Sample links. The server sends the client on the booking and the policy it used. */
-    const named = (name: string) => { const c = clients.find((x) => x.name === name); return c ? { id: c.id, name: c.name, type: c.type } : null; };
-    const client = n % 10 === 0 ? null : type === "Reprotection" ? named(COMPANIES) : unit === "Commercial" ? named([EVERYONE, "Shell", "Wakanow"][n % 3]) : named(unit === "Others" ? "June Infra" : "Chevron");
-    const used = policies.find((p) => p.id === (type === "Reprotection" ? "POL-2" : client?.name === "Shell" ? "POL-5" : "POL-1"));
+    const name = n % 10 === 0 ? "" : type === "Reprotection" ? COMPANIES : unit === "Commercial" ? [EVERYONE, "Shell", "Wakanow"][n % 3] : unit === "Others" ? "June Infra" : "Chevron";
+    const from = clients.find((x) => x.name === name);
+    const client = from ? { id: from.id, name: from.name, type: from.type, segment: clientSegment(from) } : null;
+    const used = findPolicy(policies, "Domestic", type === "Reprotection" && from ? "Business" : "Economy", from);
     const r: RequestDetail = { client, policy: used ? { id: used.id, name: used.name } : null, id: `REQ-${n}`, date, customer, type, email, phone: `+234 80${(n % 9) + 1} 234 56${String(n % 100).padStart(2, "0")}`, amount, unit, status,
       refundId: ["Cancellation", "Refund"].includes(type) ? `REQ-${n}` : null, refundValue: ["Approved", "In Progress"].includes(status) ? amount : null, history: seedHistory(), messages: [], documents: [], verification: null, sections: [] };
     if (status !== "Pending") r.history.push({ title: `Moved to ${status}`, by: "System", at: "November 15, 2023 at 09:15 AM" });
@@ -334,7 +336,8 @@ const passengers: Passenger[] = ([
   ["RD2095", "230-6610984477", "Sofia", "Lindqvist", "sofia.lindqvist@example.com", "+46700000103", "WB743", "LHR", "KGL", "2027-01-27 20:30", "Schedule Change", "Economy", "Mike"],
   ["HX6614", "230-7710984120", "Omar", "Haddad", "omar.haddad@example.com", "+971500000104", "WB568", "DXB", "KGL", "2027-01-27 02:15", "Missed Connection", "Economy", "X-Ray"],
   ["QB3357", "230-8810984999", "Grace", "Mukamana", "grace.mukamana@example.com", "+250780000105", "WB461", "KGL", "JNB", "2027-01-28 09:05", "Denied Boarding", "Economy", "Yanky"],
-] as string[][]).map(([pnr, ticket, first, last, email, phone, flight, from, to, departs, disruption, cabin, ticketClass], i) => ({ id: `PAX-${i + 1}`, pnr, ticket, first, last, email, phone, flight, from, to, departs, disruption, cabin, ticketClass, status: i === 5 ? "Inactive" : "Active", updated: "2026-12-27" }));
+  ["VN1408", "230-9910984003", "Jean", "Nkurunziza", "jean.nkurunziza@example.com", "+250780000106", "WB601", "KGL", "KME", "2027-01-28 11:30", "Cancellation", "Economy", "Mike"],
+] as string[][]).map(([pnr, ticket, first, last, email, phone, flight, from, to, departs, disruption, cabin, ticketClass], i) => ({ id: `PAX-${i + 1}`, pnr, ticket, first, last, email, phone, flight, from, to, departs, disruption, cabin, ticketClass, status: i === 5 ? "Inactive" : "Active", updated: "2026-12-27", flightType: to === "KME" ? "Domestic" : "International", clientId: ["CL-10012", "CL-10012", "CL-10004", "CL-10001", "", "CL-10006", "CL-10005"][i] }));
 
 const lists: ListItem[] = ([
   ["Ticket Classes", CLASSES.map((c) => [c, c[0]])],
