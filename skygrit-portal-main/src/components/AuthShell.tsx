@@ -2,15 +2,15 @@ import type { ReactNode } from "react";
 import plane from "../assets/login-plane.jpg";
 import skygrit from "../assets/skygrit-logo.png";
 
-/* The login layout: a form on the left, the picture on the right. */
-export default function AuthShell({ title, text, children }: { title: string; text: ReactNode; children: ReactNode }) {
+/* The login layout: a form on the left, the picture on the right. Without text, the title is only read out by screen readers. */
+export default function AuthShell({ title, text, children }: { title: string; text?: ReactNode; children: ReactNode }) {
   return (
     <div className="grid min-h-screen bg-white lg:grid-cols-[34.6%_1fr]">
       <main className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-[416px]">
           <img src={skygrit} alt="Skygrit" className="h-[58px]" />
-          <h1 className="mt-9 text-[32px] leading-10 font-semibold">{title}</h1>
-          <p className="mt-1.5 text-muted">{text}</p>
+          <h1 className={text ? "mt-9 text-[32px] leading-10 font-semibold" : "sr-only"}>{title}</h1>
+          {text && <p className="mt-1.5 text-muted">{text}</p>}
           {children}
         </div>
       </main>

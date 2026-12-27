@@ -21,7 +21,7 @@ export default function Login() {
   }
 
   return (
-    <AuthShell title="Log in to Skygrit" text="Enter your work email and password to continue.">
+    <AuthShell title="Log in to Skygrit">
         <form onSubmit={submit}>
           <div className="mt-9 space-y-6">
             <Input label="Email" type="email" autoComplete="username" placeholder="name@airline.com" value={email} onChange={(e) => setEmail(e.target.value)} />
