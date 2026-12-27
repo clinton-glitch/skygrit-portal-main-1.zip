@@ -2,6 +2,8 @@ import { Download, MessageCircle } from "lucide-react";
 import plane from "../assets/plane.webp";
 import ButtonLink from "../components/ButtonLink";
 import { site } from "../config";
+import { useMotion } from "../lib/motion";
+import { gsap } from "gsap";
 import Header from "./Header";
 
 type FlightCardProps = {
@@ -30,14 +32,21 @@ function FlightCard({ status, tone, flight, className = "" }: FlightCardProps) {
 }
 
 export default function Hero({ onAsk }: { onAsk: () => void }) {
+  /* The plane settles in on arrival, then climbs away as the reader scrolls. */
+  const root = useMotion<HTMLDivElement>((el) => {
+    gsap.from(".hero-plane-in", { yPercent: 16, scale: 0.94, duration: 1.8, ease: "expo.out" });
+    const scrollTrigger = { trigger: el, start: "top top", end: "bottom top", scrub: 0.6 };
+    gsap.to(".hero-plane", { yPercent: -16, scale: 1.14, ease: "none", scrollTrigger });
+    gsap.to(".hero-glow", { opacity: 0.35, ease: "none", scrollTrigger });
+  });
   return (
-    <div id="top" className="overflow-hidden bg-navy">
+    <div ref={root} id="top" className="overflow-hidden bg-navy">
       <Header />
 
-      <div className="wrap relative z-10 flex flex-col items-center pt-12 text-center lg:pt-8">
+      <div className="wrap relative z-10 flex flex-col items-center pt-34 text-center lg:pt-[9.35rem]">
         <h1 className="text-display text-white">
-          Flight cancelled. <br className="hidden sm:block" />
-          Passenger looked after.
+          <span className="hero-line block">Flight cancelled. </span>
+          <span className="hero-line block">Passenger looked after.</span>
         </h1>
         <p className="mt-6 max-w-[700px] text-lead text-blue-10 lg:mt-7">
           Skygrit gives airlines in Nigeria and across Africa one place to
@@ -62,7 +71,7 @@ export default function Hero({ onAsk }: { onAsk: () => void }) {
       <div className="relative mx-auto h-[500px] w-full max-w-[1920px] sm:h-[600px] lg:aspect-[1920/660] lg:h-auto">
         <div
           aria-hidden
-          className="absolute inset-x-[-40%] bottom-[-45%] top-[-14%] bg-[radial-gradient(closest-side,var(--color-blue)_45%,transparent)] lg:inset-x-[2%]"
+          className="hero-glow absolute inset-x-[-40%] bottom-[-45%] top-[-14%] bg-[radial-gradient(closest-side,var(--color-blue)_45%,transparent)] lg:inset-x-[2%]"
         />
         <svg
           aria-hidden
@@ -77,6 +86,10 @@ export default function Hero({ onAsk }: { onAsk: () => void }) {
             strokeDasharray="9 9"
           />
         </svg>
+        <svg aria-hidden viewBox="0 0 1200 262" className="absolute left-[19.3%] top-[20%] hidden w-[62.5%] overflow-visible lg:block">
+          <path className="hero-flyer" fill="#fff" d="M22 0 6-3.5-4-17h-5l4.5 13.5L-13-3l-4-5h-3l2 8-2 8h3l4-5 8.500-.500L-9 17h5L6 3.500Z" />
+        </svg>
+        <div className="hero-plane absolute inset-0"><div className="hero-plane-in absolute inset-0">
         <img
           src={plane}
           alt=""
@@ -85,6 +98,7 @@ export default function Hero({ onAsk }: { onAsk: () => void }) {
           fetchPriority="high"
           className="absolute left-[calc(50%+4px)] top-[4%] w-[920px] max-w-none -translate-x-1/2 sm:w-[1080px] lg:left-[48.65%] lg:w-[92.7%]"
         />
+        </div></div>
         <div className="wrap absolute inset-0">
           <FlightCard
             status="Flight cancelled"

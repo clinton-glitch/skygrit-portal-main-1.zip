@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import ChatAssistant from "./components/ChatAssistant";
 import Faq from "./sections/Faq";
 import Hero from "./sections/Hero";
+import Board from "./sections/Board";
 import HowItWorks from "./sections/HowItWorks";
 import Apps from "./sections/Apps";
 import Benefits from "./sections/Benefits";
@@ -22,6 +23,7 @@ export default function App() {
       </a>
       <Hero onAsk={() => setChat(true)} />
       <main id="main">
+        <Board />
         <HowItWorks />
         <Apps />
         <Benefits />

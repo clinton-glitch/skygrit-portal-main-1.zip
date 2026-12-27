@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { Plane } from "lucide-react";
+import { Check, Plane } from "lucide-react";
+import { gsap } from "gsap";
+import { useMotion } from "../lib/motion";
 
 type Moment = {
   who: "Your airline" | "Your passenger";
@@ -20,11 +22,12 @@ const moments: Moment[] = [
     dot: "border-error",
     example: (
       <div className={`${card} bg-white`}>
-        <p className="flex items-center gap-2.5 text-label">
-          <span className="size-3 rounded-full bg-error" aria-hidden /> Cancelled
-        </p>
+        <div className="grid text-label">
+          <p aria-hidden data-a="before" className="col-start-1 row-start-1 flex items-center gap-2.5 opacity-0"><span className="size-3 rounded-full bg-success" /> On time</p>
+          <p data-a="after" className="col-start-1 row-start-1 flex items-center gap-2.5"><span className="size-3 rounded-full bg-error" aria-hidden /> Cancelled</p>
+        </div>
         <p className="mt-3 text-h3 text-navy">SG-402, Lagos to Abuja</p>
-        <p className="mt-2 text-caption text-muted">Passengers are being told now</p>
+        <p data-a="then" className="mt-2 text-caption text-muted">Passengers are being told now</p>
       </div>
     ),
   },
@@ -37,7 +40,7 @@ const moments: Moment[] = [
       <div className={`${card} bg-blue-90`}>
         <p className="text-label text-blue-20">SMS from your airline</p>
         <p className="mt-3 text-body text-white">
-          Flight SG-402 to Abuja is cancelled. Choose what happens next.
+          {"Flight SG-402 to Abuja is cancelled. Choose what happens next.".split(" ").map((w, i) => <span key={i} data-a="word">{w} </span>)}
         </p>
       </div>
     ),
@@ -53,16 +56,13 @@ const moments: Moment[] = [
           (option, i) => (
             <li
               key={option}
-              className={`flex items-center gap-3 rounded-[10px] px-4 py-3.5 text-label ${
-                i === 0 ? "text-navy inset-ring-2 inset-ring-blue" : "text-muted inset-ring inset-ring-line"
-              }`}
+              data-a="option"
+              className={`relative flex items-center gap-3 rounded-[10px] px-4 py-3.5 text-label inset-ring inset-ring-line ${i === 0 ? "text-navy" : "text-muted"}`}
             >
-              <span
-                aria-hidden
-                className={`size-4.5 shrink-0 rounded-full ${
-                  i === 0 ? "border-[5.5px] border-blue" : "border-[1.5px] border-grey-30"
-                }`}
-              />
+              {i === 0 && <span aria-hidden data-a="ring" className="absolute inset-0 rounded-[10px] inset-ring-2 inset-ring-blue" />}
+              <span aria-hidden className="grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-grey-30">
+                {i === 0 && <span data-a="pick" className="size-4.5 shrink-0 rounded-full border-[5.5px] border-blue bg-white" />}
+              </span>
               {option}
             </li>
           ),
@@ -87,7 +87,10 @@ const moments: Moment[] = [
         {/* A picture of the staff screen, so these are not real buttons. */}
         <div className="mt-3.5 grid grid-cols-2 gap-2.5 text-center text-label" aria-hidden>
           <span className="rounded-lg py-3 inset-ring inset-ring-line">Decline</span>
-          <span className="rounded-lg bg-blue py-3 text-white">Approve</span>
+          <span data-a="press" className="relative rounded-lg bg-blue py-3 text-white">
+            Approve
+            <span data-a="done" className="absolute inset-0 flex items-center justify-center gap-1.5 rounded-lg bg-navy"><Check className="size-4.5" /> Approved</span>
+          </span>
         </div>
       </div>
     ),
@@ -104,7 +107,7 @@ const moments: Moment[] = [
           ["In review", "08:52"],
           ["Approved", "09:05"],
         ].map(([step, time]) => (
-          <li key={step} className="flex items-center gap-3 text-label">
+          <li key={step} data-a="tick" className="flex items-center gap-3 text-label">
             <span
               aria-hidden
               className={`size-3 rounded-full ${step === "Approved" ? "bg-success" : "bg-blue"}`}
@@ -116,6 +119,27 @@ const moments: Moment[] = [
       </ul>
     ),
   },
+];
+
+/* What each example does when the plane reaches it. */
+const acts: ((t: gsap.core.Timeline, find: gsap.utils.SelectorFunc) => void)[] = [
+  (t, $) => {
+    t.fromTo($("[data-a=before]"), { opacity: 1 }, { opacity: 0, y: -10, duration: 0.3 }, "+=0.5")
+      .from($("[data-a=after]"), { opacity: 0, y: 10, duration: 0.3 }, "<0.1")
+      .from($("[data-a=then]"), { opacity: 0, duration: 0.4 }, "+=0.25");
+  },
+  (t, $) => { t.from($("[data-a=word]"), { opacity: 0, duration: 0.15, stagger: 0.07 }, "-=0.2"); },
+  (t, $) => {
+    t.from($("[data-a=option]"), { opacity: 0, x: 24, stagger: 0.12, duration: 0.45 }, "-=0.35")
+      .from($("[data-a=pick]"), { scale: 0, duration: 0.35, ease: "back.out(2.5)" }, "+=0.35")
+      .from($("[data-a=ring]"), { opacity: 0, duration: 0.25 }, "<");
+  },
+  (t, $) => {
+    t.to($("[data-a=press]"), { scale: 0.94, duration: 0.14 }, "+=0.6")
+      .to($("[data-a=press]"), { scale: 1, duration: 0.3, ease: "back.out(3)" })
+      .from($("[data-a=done]"), { opacity: 0, duration: 0.2 }, "<");
+  },
+  (t, $) => { t.from($("[data-a=tick]"), { opacity: 0, x: -14, stagger: 0.4, duration: 0.4 }, "-=0.2"); },
 ];
 
 /* Moves the plane down the route as the reader scrolls. The route behind it turns solid. */
@@ -141,8 +165,18 @@ function useRoute() {
 
 export default function HowItWorks() {
   const list = useRoute();
+  const root = useMotion<HTMLElement>((el, wide) => {
+    el.querySelectorAll<HTMLElement>("li[data-moment]").forEach((li, i) => {
+      const $ = gsap.utils.selector(li);
+      const fromLeft = moments[i].who === "Your airline";
+      const t = gsap.timeline({ scrollTrigger: { trigger: li, start: wide ? "center 68%" : "top 70%", once: true } });
+      t.from($("[data-dot]"), { scale: 0, duration: 0.5, ease: "back.out(2.5)" })
+        .from($("[data-example]"), { opacity: 0, ...(wide ? { x: fromLeft ? -70 : 70 } : { y: 28 }) }, "<");
+      acts[i](t, $);
+    });
+  });
   return (
-    <section id="how-it-works" className="section-y bg-mist">
+    <section ref={root} id="how-it-works" className="section-y bg-mist">
       <div className="wrap">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
           <h2 className="text-h1 text-navy">Follow one cancelled flight</h2>
@@ -164,6 +198,7 @@ export default function HowItWorks() {
             return (
               <li
                 key={m.title}
+                data-moment
                 className="relative pb-12 pl-11 last:pb-0 lg:grid lg:grid-cols-[1fr_200px_1fr] lg:items-center lg:py-7 lg:pl-0 lg:last:pb-7"
               >
                 <span
@@ -172,7 +207,8 @@ export default function HowItWorks() {
                 />
                 <span
                   aria-hidden
-                  className={`absolute left-0 top-1 z-[11] size-5.5 rounded-full border-5 bg-white lg:left-1/2 lg:top-1/2 lg:-translate-1/2 ${m.dot}`}
+                  data-dot
+                  className={`absolute left-0 top-1 z-[11] size-5.5 rounded-full border-5 bg-white lg:left-[calc(50%-11px)] lg:top-[calc(50%-11px)] ${m.dot}`}
                 />
                 <div
                   className={`lg:row-start-1 ${
@@ -184,6 +220,7 @@ export default function HowItWorks() {
                   <p className="mt-2 text-body text-muted">{m.text}</p>
                 </div>
                 <div
+                  data-example
                   className={`mt-5 w-full max-w-[500px] lg:row-start-1 lg:mt-0 ${
                     cardLeft ? "lg:col-start-1 lg:justify-self-end" : "lg:col-start-3"
                   }`}

@@ -43,7 +43,7 @@
     -webkit-font-smoothing: antialiased;
   }
   section[id] {
-    scroll-margin-top: 1rem;
+    scroll-margin-top: 0;
   }
   :focus-visible {
     outline: 3px solid var(--color-blue-30);
@@ -129,10 +129,10 @@
     display: block;
   }
   .hero-reveal {
-    animation: reveal 1.5s 0.35s cubic-bezier(0.65, 0, 0.35, 1) both;
+    animation: reveal 1.7s 0.5s cubic-bezier(0.65, 0, 0.35, 1) both;
   }
   .hero-arrive {
-    animation: arrive 0.6s 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: arrive 0.6s 2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -156,5 +156,97 @@
   from {
     opacity: 0;
     transform: translateY(14px);
+  }
+}
+
+/* Departures board */
+.board {
+  --cell: min(calc((100vw - 4rem - 20px) / 19.5), 2.1rem);
+}
+@media (min-width: 640px) {
+  .board {
+    --cell: min(calc((100vw - 13rem) / 30), 2.9rem);
+  }
+}
+.board th {
+  padding-bottom: 0.75rem;
+  font-weight: 400;
+}
+.board td {
+  padding: 0.3rem 10px 0.3rem 0;
+}
+.board td:last-child {
+  padding-right: 0;
+}
+.flaps {
+  display: inline-flex;
+  gap: 2px;
+  perspective: 400px;
+}
+.flap {
+  display: grid;
+  place-items: center;
+  width: calc(var(--cell) - 2px);
+  height: calc(var(--cell) * 1.45);
+  border-radius: 4px;
+  background: linear-gradient(var(--color-blue-80) calc(50% - 1px), var(--color-navy) calc(50% - 1px) calc(50% + 1px), #082b61 calc(50% + 1px));
+  font: 600 calc(var(--cell) * 0.86) / 1 var(--font-heading);
+  white-space: pre;
+}
+
+/* Answers slide open and shut where the browser can do it. */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    #faq details {
+      interpolate-size: allow-keywords;
+    }
+    #faq details::details-content {
+      height: 0;
+      overflow: clip;
+      transition: height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), content-visibility 0.3s allow-discrete;
+    }
+    #faq details[open]::details-content {
+      height: auto;
+    }
+  }
+}
+
+/* Hero: the headline tells the story in order, then a small plane flies the new route. */
+.hero-flyer {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-line {
+    display: block;
+    animation: line 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .hero-line + .hero-line {
+    animation-delay: 0.45s;
+  }
+  .hero-flyer {
+    display: block;
+    offset-path: path("M0 260C220 0 980 0 1200 260");
+    animation: fly 1.7s 0.5s cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+}
+@keyframes line {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(0.45em);
+  }
+  to {
+    clip-path: inset(-0.2em);
+  }
+}
+@keyframes fly {
+  from {
+    offset-distance: 0%;
+  }
+  90% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
   }
 }
