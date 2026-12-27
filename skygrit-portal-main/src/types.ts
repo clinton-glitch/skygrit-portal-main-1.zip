@@ -48,7 +48,11 @@ export interface Policy {
   id: string; name: string; status: "Active" | "Inactive"; summary: string; updated: string; policyName: string; description: string; route: string; cabin: string; client: string; classes: string[];
   matrix: { category: string; rows: { label: string; values: boolean[] }[] }[];
   refund: Record<string, { label: string; values: string[] }[]>;
-  reprotection: Record<"inbound" | "outbound", { partner: string; values: string[]; status: string }[]>;
+  reprotection: Record<"inbound" | "outbound", { partner: string; values: string[]; status: string }[]> & {
+    /* Cabin changes on outbound requests. rate is what the marketing carrier pays or refunds. */
+    upgrades: { to: string; partner: string; rate: string }[];
+    downgrades: { to: string; rate: string }[];
+  };
   compensation: { rows: { label: string; values: string[] }[]; applies: Record<string, boolean>; excluded: Record<string, boolean>; requirements: Record<string, boolean> };
   care: { label: string; after: string; values: boolean[] }[];
 }

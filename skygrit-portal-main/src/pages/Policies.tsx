@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, EllipsisVertical, Info as InfoIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import CabinChanges from "../components/CabinChanges";
 import Rate from "../components/Rate";
 import { useToast } from "../components/toast";
 import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Input, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
@@ -9,6 +10,7 @@ import { PARTNERS } from "../data/partners";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { CARE_TYPES } from "../data/careRules";
 import { api } from "../lib/api";
+import { checkCabins } from "../lib/cabins";
 import { ROUTES, isGeneral, policyName } from "../lib/clientRules";
 import { downloadCsv } from "../lib/format";
 import { SYMBOL, checkRate } from "../lib/rate";
@@ -108,7 +110,7 @@ const DIRECTIONS = [
 const FEES = ["Base Fare", "Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)", "Minimum Hour To Flight", "Maximum Hour To Flight"];
 
 /* Checks both tables before saving. The first five values are rates, the last two are hours. */
-function checkReprotection(all: Policy["reprotection"]): Policy["reprotection"] {
+function checkReprotection(all: Policy["reprotection"], cabin: string): Policy["reprotection"] {
   const tidy = (rows: Policy["reprotection"]["inbound"], title: string) => rows.map((r) => {
     if (!r.partner) throw new Error(`${title}: please choose an airline for the new row, or remove it.`);
     const where = `${title}, ${r.partner}`;
@@ -118,16 +120,16 @@ function checkReprotection(all: Policy["reprotection"]): Policy["reprotection"] 
     if (hours[0] > hours[1]) throw new Error(`${where}: the minimum hours can't be more than the maximum.`);
     return { ...r, values: [...rates, ...hours.map(String)] };
   });
-  return { inbound: tidy(all.inbound, "Inbound Request"), outbound: tidy(all.outbound, "Outbound Request") };
+  return { inbound: tidy(all.inbound, "Inbound Request"), outbound: tidy(all.outbound, "Outbound Request"), ...checkCabins(all, cabin) };
 }
 
 /* Every rate in the policy must be a real percentage or amount before it is saved. */
-function checkRates(body: Partial<Policy>, classes: string[]): Partial<Policy> {
+function checkRates(body: Partial<Policy>, classes: string[], cabin: string): Partial<Policy> {
   const tidy = (rows: { label: string; values: string[] }[], where: string) => rows.map((r) => (isTime(r.label) ? r : { ...r, values: r.values.map((v, i) => checkRate(v, `${where}, ${r.label}, ${classes[i]}`)) }));
   return {
     ...body,
     ...(body.refund && { refund: Object.fromEntries(Object.entries(body.refund).map(([reason, rows]) => [reason, tidy(rows, `Refund, ${reason}`)])) }),
-    ...(body.reprotection && { reprotection: checkReprotection(body.reprotection) }),
+    ...(body.reprotection && { reprotection: checkReprotection(body.reprotection, cabin) }),
     ...(body.compensation && { compensation: { ...body.compensation, rows: tidy(body.compensation.rows, "Compensation") } }),
   };
 }
@@ -146,6 +148,7 @@ function Reprotection({ p, set }: { p: Policy; set: (p: Policy) => void }) {
           <Grid head={[who, ...FEES, "Status"]}>{rows.map((r, i) => <tr key={i}><td><span className="flex items-center gap-1"><PlainSelect autoFocus={added === `${key}-${i}`} aria-label={`${title}, airline ${i + 1}`} className="h-9! min-w-36 px-2.5! pr-8!" box="flex-1" placeholder="Select airline" options={PARTNERS} taken={rows.filter((_, k) => k !== i).map((x) => x.partner)} value={r.partner} onChange={(e) => put(i, { partner: e.target.value })} /><button type="button" aria-label={`Remove ${name(r)} from ${title}`} onClick={() => { setAdded(""); setRows(rows.filter((_, k) => k !== i)); }} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#8a9196] hover:bg-[#ffe1e1] hover:text-[#d32f2f]"><Trash2 className="size-4" aria-hidden /></button></span></td>{r.values.map((v, j) => <td key={j}>{j < 5 ? <Rate label={`${title}, ${FEES[j]}, ${name(r)}`} value={v} onChange={(x) => put(i, { values: swap(r.values, j, x) })} /> : <input aria-label={`${title}, ${FEES[j]}, ${name(r)}`} placeholder="0" className={box} value={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.value) })} />}</td>)}<td><PlainSelect aria-label={`${title}, status, ${name(r)}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Approved", "Pending", "Declined"]} value={r.status} onChange={(e) => put(i, { status: e.target.value })} /></td></tr>)}</Grid>
           {rows.length > 0 && <p className="px-5 pt-3 text-[13px] text-muted 2xl:hidden">Scroll the table sideways for hours to flight and status</p>}
           {rows.length === 0 && <p className="py-8 text-center text-muted">No airlines yet. Choose {add} to set one up.</p>}
+          {key === "outbound" && <CabinChanges cabin={p.cabin} value={p.reprotection} onChange={(next) => set({ ...p, reprotection: { ...p.reprotection, ...next } })} />}
         </section>
       );
     })}</div>
@@ -183,7 +186,7 @@ function Editor({ policy, onSaved }: { policy: Policy; onSaved: (p: Policy, m: s
   const { busy, error, save } = useSave();
   const dirty = JSON.stringify(p) !== JSON.stringify(policy);
   const props = { p, set };
-  const put = (body: Partial<Policy>, m: string) => save(async () => { const next = await api.put<Policy>(`/policies/${p.id}`, checkRates(body, p.classes)); setEditing(false); setDetails(false); onSaved(next, m); });
+  const put = (body: Partial<Policy>, m: string) => save(async () => { const next = await api.put<Policy>(`/policies/${p.id}`, checkRates(body, p.classes, p.cabin)); setEditing(false); setDetails(false); onSaved(next, m); });
   return (
     <Card className="min-w-0">
       <div className="flex h-14 items-center justify-between border-b border-line px-6"><h2 className="font-semibold">Policy Details</h2>
@@ -228,7 +231,7 @@ export default function Policies() {
   const open = (path: string) => navigate(path, { state: { keepScroll: true } });
   return (
     <>
-      <PageHeader title="Policy Management" sub="Manage system rules and configurations"><ButtonLink to="/policies/upgrade" className="border-transparent! text-brand!">Upgrade and Downgrade Setup</ButtonLink><ButtonLink to="/policies/new" look="primary"><Plus className="size-4" aria-hidden />New Policy</ButtonLink></PageHeader>
+      <PageHeader title="Policy Management" sub="Manage system rules and configurations"><ButtonLink to="/policies/new" look="primary"><Plus className="size-4" aria-hidden />New Policy</ButtonLink></PageHeader>
       <div className="grid items-start gap-6 xl:grid-cols-[300px_1fr] 2xl:grid-cols-[440px_1fr]">
         <Card className="overflow-hidden"><div className="p-4"><SearchBox placeholder="Search policies" value={search} onChange={setSearch} className="sm:w-full!" /></div>
           <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy?.id} onClick={() => open(`/policies/${p.id}`)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy?.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="min-w-0 text-base font-medium break-words">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-1.5 block text-xs text-muted">{isGeneral(p.client) ? "General client" : `Specific client: ${p.client}`}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">{q ? "No policies match your search." : `No ${route.toLowerCase()} policies yet.`}</li>}</ul>

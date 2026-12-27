@@ -13,7 +13,6 @@ import ClientWorkflow from './pages/ClientWorkflow'
 import Approvals from './pages/Approvals'
 import BusinessUnits from './pages/BusinessUnits'
 import Policies, { NewPolicy } from './pages/Policies'
-import UpgradeSetup from './pages/UpgradeSetup'
 import Notifications from './pages/Notifications'
 import { ChannelForm, InstantNotification, TemplateDetails, TemplateForm, TriggerForm } from './pages/NotificationForms'
 import Reports from './pages/Reports'
@@ -56,7 +55,7 @@ function App() {
           <Route path="/clients/:id/workflow" element={<ClientWorkflow />} />
           <Route path="/policies" element={<Policies />} />
           <Route path="/policies/new" element={<NewPolicy />} />
-          <Route path="/policies/upgrade" element={<UpgradeSetup />} />
+          <Route path="/policies/upgrade" element={<Navigate to="/policies" replace />} />
           <Route path="/policies/:id/:view?/:reason?" element={<Policies />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/notifications/instant/:step?" element={<InstantNotification />} />

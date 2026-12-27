@@ -1,6 +1,7 @@
 /* Sample data from the Figma file. Replace it with real data when the backend is ready. */
 import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
+import { startingCabinRates } from "../lib/cabins";
 import { generalName, policyName, startingOptions } from "../lib/clientRules";
 import type { Activity, AirlineSettings, AuditEntry, Channel, Client, Delivery, Field, ListItem, MySettings, Passenger, Policy, RequestDetail, RequestRow, Role, Section, Setting, Status, SupportRequest, Template, Trigger, Unit, User } from "../types";
 
@@ -235,7 +236,7 @@ export function seedPolicy(id: string, name: string, status: Policy["status"], s
     matrix: Object.entries(POLICY_CATEGORIES).map(([category, subs]) => ({ category, rows: subs.map((label) => { const v = on[k++]; return { label, values: Array(6).fill(v) }; }) })),
     refund, care: careRules(route),
     /* Outbound rates are from the sheet (Table 16: Rerouting). Inbound starts with the same rates until the airline sets its own. */
-    reprotection: { inbound: partnerRates(["Approved", "Approved", "Pending"]), outbound: partnerRates(["Declined", "Approved", "Pending"]) },
+    reprotection: { inbound: partnerRates(["Approved", "Approved", "Pending"]), outbound: partnerRates(["Declined", "Approved", "Pending"]), ...startingCabinRates(cabin) },
     compensation: { rows: ([["2 - 3 hours", ["₦5,000", "₦7,500", "₦10,000", "₦15,000", "₦20,000", "₦30,000"]], ["3 - 4 hours", ["₦10,000", "₦15,000", "₦20,000", "₦20,000", "₦20,000", "₦30,000"]],
       ["4 - 6 hours", ["₦15,000", "₦22,000", "₦30,000", "₦35,000", "₦40,000", "₦50,000"]], ["6+ hours", ["₦25,000", "₦37,500", "₦50,000", "₦60,000", "₦70,000", "₦80,000"]]] as [string, string[]][]).map(([label, values]) => ({ label, values })),
       applies: { Technical: true, Operational: true, "Crew Related": true, Overbooking: true },
@@ -286,8 +287,7 @@ const policies: Policy[] = [seedPolicy("POL-1", "Economy", "Active", "Default re
     seedPolicy("POL-3", "First Class", "Active", "Enhanced refund options for first class passengers", "Domestic", "First Class", EVERYONE), seedPolicy("POL-4", "Holiday Season Special Policy", "Inactive", "Modified policies for holiday season bookings", "Domestic", "Economy", PROMO),
     seedPolicy("POL-5", "Economy, Shell", "Active", "Economy class policy agreed with Shell", "Domestic", "Economy", "Shell"), seedPolicy("POL-6", "Economy", "Active", "Default policy for economy class tickets on international flights", "International", "Economy", EVERYONE)];
 
-const settings: Setting[] = [{ id: "upgrade", rows: [["Business Class", "First Class", "40%", "Air Peace"], ["Economy Class", "First Class", "60%", "Ibom Air"], ["Economy Class", "Business Class", "50%", "ValueJet"]] }, { id: "downgrade", rows: [["First Class", "Business Class", "15%"], ["First Class", "Economy Class", "20%"], ["Business Class", "Economy Class", "18%"]] },
-    { id: "approvals", type: "dependent", notify: true, levels: [{ name: "First Approval", approver: "Department", target: "Finance Team (finance@example.com)" }, { name: "Second Approval", approver: "User", target: "" }] }];
+const settings: Setting[] = [{ id: "approvals", type: "dependent", notify: true, levels: [{ name: "First Approval", approver: "Department", target: "Finance Team (finance@example.com)" }, { name: "Second Approval", approver: "User", target: "" }] }];
 
 const templates: Template[] = ([["Booking Confirmation", "Published", 342], ["Flight Delay Notification", "Published", 342], ["Check-in Reminder", "Published", 342], ["Gate Change Alert", "Published", 342], ["Flight Cancellation", "Draft", 0]] as [string, Template["status"], number][])
     .map(([name, status, sent], i) => ({ id: `TPL-${i + 1}`, name, status, sent, updated: "2023-11-10", category: "Booking & Payment", client: "All", channels: ["Email", "SMS"], subject: "Your booking is confirmed - {{pnr}}", body: BODY,
