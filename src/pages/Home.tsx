@@ -28,7 +28,7 @@ export default function Home() {
             <p className="mt-7 max-w-[48ch] text-lead text-lilac">June gives you the core systems every business needs, ready to build on. Launch sooner, and grow on the same base.</p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row"><Action to={site.demoUrl}>Book a demo</Action><Action to="/solutions" look="outline">Explore solutions</Action></div>
           </div>
-          <Mark build active={active} onPick={setActive} className="mx-auto h-[340px] w-auto sm:h-[440px] lg:h-[min(640px,calc(100svh-9rem))]" />
+          <Mark build active={active} onPick={setActive} className="mx-auto h-[340px] w-auto max-w-full sm:h-[440px] lg:h-[min(640px,calc(100svh-9rem),46vw)]" />
         </div>
         <div className="wrap pb-16 pt-8 lg:pb-20 lg:pt-4">
           <div role="group" aria-label="What June provides" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
