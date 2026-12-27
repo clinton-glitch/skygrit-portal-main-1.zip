@@ -1,3 +1,4 @@
+import { Download, MessageCircle } from "lucide-react";
 import plane from "../assets/plane.webp";
 import ButtonLink from "../components/ButtonLink";
 import { site } from "../config";
@@ -28,7 +29,7 @@ function FlightCard({ status, tone, flight, className = "" }: FlightCardProps) {
   );
 }
 
-export default function Hero() {
+export default function Hero({ onAsk }: { onAsk: () => void }) {
   return (
     <div id="top" className="overflow-hidden bg-navy">
       <Header />
@@ -44,7 +45,17 @@ export default function Hero() {
         </p>
         <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-4 lg:mt-7">
           <ButtonLink href={site.demoUrl}>Request a demo</ButtonLink>
-          <ButtonLink href={site.talkUrl} look="secondary">Talk to our team</ButtonLink>
+          <ButtonLink href={site.whatsappUrl} look="secondary" newTab>Talk to our team</ButtonLink>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-8">
+        <a href={site.planUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-label text-blue-10 underline decoration-blue-40 underline-offset-4 hover:text-white">
+          <Download className="size-5" aria-hidden />
+          Management plan (PDF)
+        </a>
+        <button type="button" onClick={onAsk} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-label text-blue-10 underline decoration-blue-40 underline-offset-4 hover:text-white">
+          <MessageCircle className="size-5" aria-hidden />
+          Ask a question
+        </button>
         </div>
       </div>
 

@@ -106,8 +106,28 @@
   );
 }
 
+/* The plane needs scrolling to move, so it only shows for people who allow motion. */
+.route-flown {
+  display: none;
+}
+.chat-open {
+  animation: arrive 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.chat-dot {
+  animation: dot 0.9s infinite ease-in-out;
+}
+@keyframes dot {
+  50% {
+    opacity: 0.3;
+    transform: translateY(-3px);
+  }
+}
+
 /* The opening moment: the new route is drawn from the cancelled flight. */
 @media (prefers-reduced-motion: no-preference) {
+  .route-flown {
+    display: block;
+  }
   .hero-reveal {
     animation: reveal 1.5s 0.35s cubic-bezier(0.65, 0, 0.35, 1) both;
   }
@@ -116,6 +136,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .chat-open,
+  .chat-dot {
+    animation: none;
+  }
   html {
     scroll-behavior: auto;
   }

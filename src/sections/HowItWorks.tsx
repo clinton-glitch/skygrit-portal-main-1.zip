@@ -1,4 +1,6 @@
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { Plane } from "lucide-react";
 
 type Moment = {
   who: "Your airline" | "Your passenger";
@@ -116,7 +118,29 @@ const moments: Moment[] = [
   },
 ];
 
+/* Moves the plane down the route as the reader scrolls. The route behind it turns solid. */
+function useRoute() {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = list.current;
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const move = () => {
+      frame = 0;
+      const { top, height } = el.getBoundingClientRect();
+      el.style.setProperty("--flown", String(Math.min(1, Math.max(0, (innerHeight * 0.6 - top) / height))));
+    };
+    const queue = () => { if (!frame) frame = requestAnimationFrame(move); };
+    move();
+    addEventListener("scroll", queue, { passive: true });
+    addEventListener("resize", queue);
+    return () => { cancelAnimationFrame(frame); removeEventListener("scroll", queue); removeEventListener("resize", queue); };
+  }, []);
+  return list;
+}
+
 export default function HowItWorks() {
+  const list = useRoute();
   return (
     <section id="how-it-works" className="section-y bg-mist">
       <div className="wrap">
@@ -127,7 +151,12 @@ export default function HowItWorks() {
           </p>
         </div>
 
-        <ol className="mt-12 lg:mt-16">
+        <div ref={list} className="relative mt-12 lg:mt-16">
+        <div aria-hidden className="route-flown pointer-events-none absolute inset-y-0 left-[9px] z-10 w-[2.5px] lg:left-1/2 lg:-translate-x-1/2">
+          <span className="absolute inset-x-0 top-0 h-full origin-top scale-y-[var(--flown,0)] bg-blue" />
+          <span className="absolute left-1/2 top-[calc(var(--flown,0)*100%)] grid size-9 -translate-1/2 place-items-center rounded-full bg-blue text-white"><Plane className="size-5 rotate-[135deg]" /></span>
+        </div>
+        <ol>
           {moments.map((m, i) => {
             const cardLeft = m.who === "Your airline";
             const line =
@@ -143,7 +172,7 @@ export default function HowItWorks() {
                 />
                 <span
                   aria-hidden
-                  className={`absolute left-0 top-1 size-5.5 rounded-full border-5 bg-white lg:left-1/2 lg:top-1/2 lg:-translate-1/2 ${m.dot}`}
+                  className={`absolute left-0 top-1 z-[11] size-5.5 rounded-full border-5 bg-white lg:left-1/2 lg:top-1/2 lg:-translate-1/2 ${m.dot}`}
                 />
                 <div
                   className={`lg:row-start-1 ${
@@ -165,6 +194,7 @@ export default function HowItWorks() {
             );
           })}
         </ol>
+        </div>
       </div>
     </section>
   );

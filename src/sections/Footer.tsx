@@ -37,6 +37,11 @@ export default function Footer() {
             <p className="mt-4 text-body text-blue-10">
               Post-booking management for airlines, by June.
             </p>
+            <p className="mt-4 text-caption text-blue-20">
+              <a href={site.demoUrl} className="inline-block py-1.5 hover:text-white">{site.partnerships}</a>
+              <br />
+              <a href={site.whatsappUrl} target="_blank" rel="noreferrer" className="inline-block py-1.5 hover:text-white">WhatsApp +234 705 024 7379</a>
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-[auto_auto_1fr] md:gap-x-10 lg:gap-x-20">
@@ -97,7 +102,7 @@ export default function Footer() {
               return (
                 <li key={s.label}>
                   {s.href ? (
-                    <a href={s.href} aria-label={s.label} className="grid size-11 place-items-center">{icon}</a>
+                    <a href={s.href} aria-label={s.label} target="_blank" rel="noreferrer" className="grid size-11 place-items-center">{icon}</a>
                   ) : (
                     <span aria-hidden className="grid size-11 place-items-center">{icon}</span>
                   )}

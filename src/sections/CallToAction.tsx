@@ -34,7 +34,7 @@ export default function CallToAction() {
         </p>
         <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
           <ButtonLink href={site.demoUrl}>Request a demo</ButtonLink>
-          <ButtonLink href={site.talkUrl} look="secondary">Talk to our team</ButtonLink>
+          <ButtonLink href={site.whatsappUrl} look="secondary" newTab>Talk to our team</ButtonLink>
         </div>
       </div>
     </section>

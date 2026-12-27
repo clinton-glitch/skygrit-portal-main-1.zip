@@ -10,6 +10,7 @@ type Props = {
   href: string;
   look?: keyof typeof styles;
   className?: string;
+  newTab?: boolean;
   children: ReactNode;
 };
 
@@ -17,11 +18,13 @@ export default function ButtonLink({
   href,
   look = "primary",
   className = "",
+  newTab,
   children,
 }: Props) {
   return (
     <a
       href={href}
+      {...(newTab && { target: "_blank", rel: "noreferrer" })}
       className={`inline-flex min-h-14 items-center justify-center rounded-lg px-7 text-label transition-colors duration-200 ${styles[look]} ${className}`}
     >
       {children}

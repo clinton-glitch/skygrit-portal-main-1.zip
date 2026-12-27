@@ -18,7 +18,7 @@ export default function Header() {
           <img src={logo} alt="Skygrit" width={161} height={61} className="h-12 w-auto lg:h-[61px]" />
         </a>
 
-        <nav aria-label="Main" className="hidden items-center gap-10 lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-8 lg:flex xl:gap-10">
           {navLinks.map((l) => (
             <a key={l.href} href={l.href} className="py-3 text-label text-blue-10 hover:text-white">
               {l.label}

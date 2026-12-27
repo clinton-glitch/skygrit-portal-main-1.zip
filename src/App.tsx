@@ -1,3 +1,6 @@
+import { useRef, useState } from "react";
+import ChatAssistant from "./components/ChatAssistant";
+import Faq from "./sections/Faq";
 import Hero from "./sections/Hero";
 import HowItWorks from "./sections/HowItWorks";
 import Apps from "./sections/Apps";
@@ -7,6 +10,8 @@ import CallToAction from "./sections/CallToAction";
 import Footer from "./sections/Footer";
 
 export default function App() {
+  const [chat, setChat] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
   return (
     <>
       <a
@@ -15,15 +20,17 @@ export default function App() {
       >
         Skip to content
       </a>
-      <Hero />
+      <Hero onAsk={() => setChat(true)} />
       <main id="main">
         <HowItWorks />
         <Apps />
         <Benefits />
         <Results />
+        <Faq onAsk={() => setChat(true)} />
         <CallToAction />
       </main>
       <Footer />
+      <ChatAssistant open={chat} setOpen={setChat} launcher={launcher} />
     </>
   );
 }
