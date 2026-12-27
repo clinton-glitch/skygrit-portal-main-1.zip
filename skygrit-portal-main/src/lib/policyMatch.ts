@@ -1,9 +1,6 @@
 import { generalName } from "./clientRules";
 import type { Client, Policy } from "../types";
 
-/* What kind of client this is, for example "Commercial, Indirect Sales, Corporate". */
-export const clientSegment = (c: Client) => [c.unit, c.type, c.category, ...(c.fares && c.fares !== "-" ? [c.fares] : [])].join(", ");
-
 const REGULAR = { unit: "Commercial", type: "Direct Sales", category: "Non-Corporate", fares: "Regular" };
 const cabinKey = (cabin: string) => cabin.replace(/ class$/i, "").toLowerCase();
 

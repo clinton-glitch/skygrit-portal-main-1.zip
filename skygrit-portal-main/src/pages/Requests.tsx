@@ -32,13 +32,13 @@ export default function Requests() {
   const q = query.trim().toLowerCase();
   const digits = q.replace(/\D/g, "");
   const rows = data.filter((r) => (tab === "All" || r.type === tab) && (!statuses.length || statuses.includes(r.status)) && (!units.length || units.includes(r.unit)) && inRange(r.date, range)
-    && (!q || `${r.id} ${r.customer} ${r.email} ${r.client?.name ?? ""} ${r.policy?.id ?? ""}`.toLowerCase().includes(q) || (digits.length > 2 && r.phone.replace(/\D/g, "").includes(digits.replace(/^0/, "")))));
+    && (!q || `${r.id} ${r.customer} ${r.email} ${r.clientId ?? ""} ${r.policyId ?? ""}`.toLowerCase().includes(q) || (digits.length > 2 && r.phone.replace(/\D/g, "").includes(digits.replace(/^0/, "")))));
   const at = Math.min(page, Math.max(0, Math.ceil(rows.length / size) - 1));
   const filters = [...statuses, ...units];
 
   const own = TYPE_COLUMNS[tab];
 
-  const csv = () => own ? downloadCsv(`skygrit-${tab.toLowerCase()}-requests`, ["Request ID", "Date", "Customer Name", "Email", "Phone", ...own.map(([head]) => head), "Client", "Policy ID", "Business Unit", "Status"], rows.map((r) => [r.id, r.date, r.customer, r.email, r.phone, ...own.map(([, value]) => value(r)), r.client?.name ?? "", r.policy?.id ?? "", r.unit, r.status])) : downloadCsv("skygrit-requests", ["Request ID", "Date", "Customer Name", "Type", "Email", "Phone", "Amount (NGN)", "Refund ID", "Refund Value (NGN)", "Client", "Policy ID", "Business Unit", "Status"], rows.map((r) => [r.id, r.date, r.customer, r.type, r.email, r.phone, r.amount, r.refundId ?? "", r.refundValue ?? "", r.client?.name ?? "", r.policy?.id ?? "", r.unit, r.status]));
+  const csv = () => own ? downloadCsv(`skygrit-${tab.toLowerCase()}-requests`, ["Request ID", "Date", "Customer Name", "Email", "Phone", ...own.map(([head]) => head), "Client ID", "Policy ID", "Business Unit", "Status"], rows.map((r) => [r.id, r.date, r.customer, r.email, r.phone, ...own.map(([, value]) => value(r)), r.clientId ?? "", r.policyId ?? "", r.unit, r.status])) : downloadCsv("skygrit-requests", ["Request ID", "Date", "Customer Name", "Type", "Email", "Phone", "Amount (NGN)", "Refund ID", "Refund Value (NGN)", "Client ID", "Policy ID", "Business Unit", "Status"], rows.map((r) => [r.id, r.date, r.customer, r.type, r.email, r.phone, r.amount, r.refundId ?? "", r.refundValue ?? "", r.clientId ?? "", r.policyId ?? "", r.unit, r.status]));
 
   return (
     <>

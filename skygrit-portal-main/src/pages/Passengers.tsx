@@ -8,7 +8,7 @@ import { api } from "../lib/api";
 import { COLUMNS, DISRUPTIONS, EXAMPLE, readPassengers } from "../lib/csv";
 import type { NewPassenger, RowError } from "../lib/csv";
 import { downloadCsv } from "../lib/format";
-import { clientSegment, findPolicy } from "../lib/policyMatch";
+import { findPolicy } from "../lib/policyMatch";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
 import type { Client, ListItem, Passenger, Policy } from "../types";
@@ -79,8 +79,8 @@ function DetailsModal({ p, onClose }: { p: Row; onClose: () => void }) {
       </dl>
       <h3 className="mt-6 mb-4 border-t border-line pt-5 font-semibold">Client and Policy</h3>
       <dl className="grid grid-cols-2 gap-5">
-        <Info label="Client">{p.client ? <Link to={`/clients/${p.client.id}`} className={link}>{p.client.name}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info><Info label="Client Segment">{p.client ? clientSegment(p.client) : "-"}</Info>
-        <Info label="Policy ID">{p.policy ? <Link to={`/policies/${p.policy.id}`} className={link}>{p.policy.id}</Link> : noPolicy(p)}</Info><Info label="Policy Name">{p.policy?.name ?? "-"}</Info>
+        <Info label="Client ID">{p.client ? <Link to={`/clients/${p.client.id}`} className={link}>{p.client.id}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info>
+        <Info label="Policy ID">{p.policy ? <Link to={`/policies/${p.policy.id}`} className={link}>{p.policy.id}</Link> : noPolicy(p)}</Info>
       </dl>
       {!p.policy && <p className="mt-5 rounded-lg bg-[#fff8c9] px-4 py-3 text-[13px] text-[#7a4a00]">{p.flightType && p.cabin ? `There is no active policy for ${p.flightType.toLowerCase()} flights in ${p.cabin} that covers this passenger. Add one in Policy Management.` : "We need the flight type and cabin to find the policy. Upload this passenger again with both filled in."}</p>}
       {!p.email && <p className="mt-5 rounded-lg bg-[#fff8c9] px-4 py-3 text-[13px] text-[#7a4a00]">This passenger can sign in, but can't submit a request until they have an email address. We send the confirmation code there.</p>}
@@ -106,7 +106,7 @@ export default function Passengers() {
   const kinds = Object.values(DISRUPTIONS);
   const q = search.trim().toLowerCase();
   const byKind = picked.filter((p) => kinds.includes(p)), byStatus = picked.filter((p) => ["Active", "Inactive"].includes(p));
-  const rows = all.filter((p) => (!q || `${p.first} ${p.last} ${p.pnr} ${p.flight} ${p.ticket} ${p.client ? `${p.client.name} ${clientSegment(p.client)}` : ""} ${p.policy?.id ?? ""}`.toLowerCase().includes(q)) && (!byKind.length || byKind.includes(p.disruption)) && (!byStatus.length || byStatus.includes(p.status)));
+  const rows = all.filter((p) => (!q || `${p.first} ${p.last} ${p.pnr} ${p.flight} ${p.ticket} ${p.client?.id ?? ""} ${p.policy?.id ?? ""}`.toLowerCase().includes(q)) && (!byKind.length || byKind.includes(p.disruption)) && (!byStatus.length || byStatus.includes(p.status)));
   const at = Math.min(page, Math.max(0, Math.ceil(rows.length / size) - 1));
   const setStatus = (p: Passenger, status: Passenger["status"]) => api.put(`/passengers/${p.id}`, { status }).then(() => { setStop(null); toast(status === "Active" ? `${p.first} ${p.last} can sign in again.` : `${p.first} ${p.last} can no longer sign in.`); return reload(); }, (e: Error) => { setStop(null); toast(e.message, true); });
 
@@ -114,13 +114,13 @@ export default function Passengers() {
     <>
       <PageHeader title="Disrupted Passengers"><Button look="primary" onClick={() => setUploading(true)}><Upload className="size-4" aria-hidden />Upload Passengers</Button></PageHeader>
       <Card>
-        <ListToolbar search={search} onSearch={(v) => { setSearch(v); setPage(0); }} placeholder="Search name, client or policy ID" filters={{ Disruption: kinds, Access: ["Active", "Inactive"] }} picked={picked} onPick={(v) => { setPicked(v); setPage(0); }} onRefresh={reload}
-          onCsv={() => downloadCsv("disrupted-passengers", ["PNR", "First Name", "Last Name", "Flight", "From", "To", "Scheduled Departure", "Disruption", "Client", "Client Segment", "Policy ID", "Email", "Phone", "Access"], rows.map((p) => [p.pnr, p.first, p.last, p.flight, p.from, p.to, p.departs, p.disruption, p.client?.name ?? "", p.client ? clientSegment(p.client) : "", p.policy?.id ?? "", p.email, p.phone, p.status]))} />
+        <ListToolbar search={search} onSearch={(v) => { setSearch(v); setPage(0); }} placeholder="Search name, client ID or policy ID" filters={{ Disruption: kinds, Access: ["Active", "Inactive"] }} picked={picked} onPick={(v) => { setPicked(v); setPage(0); }} onRefresh={reload}
+          onCsv={() => downloadCsv("disrupted-passengers", ["PNR", "First Name", "Last Name", "Flight", "From", "To", "Scheduled Departure", "Disruption", "Client ID", "Policy ID", "Email", "Phone", "Access"], rows.map((p) => [p.pnr, p.first, p.last, p.flight, p.from, p.to, p.departs, p.disruption, p.client?.id ?? "", p.policy?.id ?? "", p.email, p.phone, p.status]))} />
         <Table dense rows={rows.slice(at * size, (at + 1) * size)} rowKey={(p) => p.id} empty={data.length ? "No passengers match your search." : "No passengers yet. Upload a file to give passengers access."} columns={[
           { head: "PNR", cell: (p) => <button type="button" onClick={() => setOpen(p)} className="font-medium text-brand hover:underline">{p.pnr}</button> },
           { head: "Passenger", cell: (p) => <span className="block max-w-56 truncate" title={`${p.first} ${p.last}`}>{p.first} {p.last}</span> },
-          { head: "Flight", cell: (p) => p.flight }, { head: "Route", className: "hidden 2xl:table-cell", cell: (p) => `${p.from} to ${p.to}` }, { head: "Departure", className: "hidden 2xl:table-cell", cell: (p) => p.departs }, { head: "Disruption", cell: (p) => p.disruption },
-          { head: "Client Segment", cell: (p) => <span className="block w-48 whitespace-normal">{p.client ? clientSegment(p.client) : "-"}</span> },
+          { head: "Flight", cell: (p) => p.flight }, { head: "Route", cell: (p) => `${p.from} to ${p.to}` }, { head: "Departure", className: "hidden 2xl:table-cell", cell: (p) => p.departs }, { head: "Disruption", cell: (p) => p.disruption },
+          { head: "Client ID", cell: (p) => (p.client ? <Link to={`/clients/${p.client.id}`} className={link}>{p.client.id}</Link> : "-") },
           { head: "Policy ID", cell: (p) => (p.policy ? <Link to={`/policies/${p.policy.id}`} className={link}>{p.policy.id}</Link> : <span className="text-[#7a4a00]">{noPolicy(p)}</span>) }, { head: "Access", cell: (p) => <Chip>{p.status}</Chip> },
           { head: <span className="sr-only">Actions</span>, className: "text-right", cell: (p) => <Menu label={`Actions for ${p.first} ${p.last}, ${p.pnr}`} trigger={<span className="block rounded p-1.5 hover:bg-line"><EllipsisVertical className="size-4" /></span>}>{(close) => <><MenuItem onClick={() => { close(); setOpen(p); }}>View details</MenuItem>{p.status === "Active" ? <MenuItem danger onClick={() => { close(); setStop(p); }}>Stop access</MenuItem> : <MenuItem onClick={() => { close(); void setStatus(p, "Active"); }}>Give access again</MenuItem>}</>}</Menu> }]} />
         <Pager page={at} size={size} total={rows.length} onPage={setPage} onSize={setSize} />

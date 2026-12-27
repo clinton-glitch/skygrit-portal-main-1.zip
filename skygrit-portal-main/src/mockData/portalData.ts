@@ -3,7 +3,7 @@ import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { startingCabinRates } from "../lib/cabins";
 import { generalName, policyName, startingOptions } from "../lib/clientRules";
-import { clientSegment, findPolicy } from "../lib/policyMatch";
+import { findPolicy } from "../lib/policyMatch";
 import type { Activity, AirlineSettings, AuditEntry, Channel, Client, Delivery, Field, ListItem, MySettings, Passenger, Policy, RequestDetail, Role, Section, Setting, Status, SupportRequest, Template, Trigger, Unit, User } from "../types";
 
 export const currentStaff = { name: "Arike Motunde", first: "Arike", initials: "AM", role: "Admin Officer" };
@@ -158,7 +158,7 @@ function detailSections(r: RequestDetail): Section[] {
         Reason|No Show
         Route|Domestic
         Ticket Type|Individual
-        Ticket Sales (Booking Source)|${!r.client ? "-" : r.client.type === "Indirect Sales" ? "Travel agent" : "Direct from airline"}`) }];
+        Ticket Sales (Booking Source)|${!r.clientId ? "-" : clients.find((c) => c.id === r.clientId)?.type === "Indirect Sales" ? "Travel agent" : "Direct from airline"}`) }];
   }
 }
 
@@ -186,9 +186,8 @@ function seedRequests() {
     /* Sample links. The server sends the client on the booking and the policy it used. */
     const name = n % 10 === 0 ? "" : type === "Reprotection" ? COMPANIES : unit === "Commercial" ? [EVERYONE, "Shell", "Wakanow"][n % 3] : unit === "Others" ? "June Infra" : "Chevron";
     const from = clients.find((x) => x.name === name);
-    const client = from ? { id: from.id, name: from.name, type: from.type, segment: clientSegment(from) } : null;
     const used = findPolicy(policies, "Domestic", type === "Reprotection" && from ? "Business" : "Economy", from);
-    const r: RequestDetail = { client, policy: used ? { id: used.id, name: used.name } : null, id: `REQ-${n}`, date, customer, type, email, phone: `+234 80${(n % 9) + 1} 234 56${String(n % 100).padStart(2, "0")}`, amount, unit, status,
+    const r: RequestDetail = { clientId: from?.id ?? null, policyId: used?.id ?? null, id: `REQ-${n}`, date, customer, type, email, phone: `+234 80${(n % 9) + 1} 234 56${String(n % 100).padStart(2, "0")}`, amount, unit, status,
       refundId: ["Cancellation", "Refund"].includes(type) ? `REQ-${n}` : null, refundValue: ["Approved", "In Progress"].includes(status) ? amount : null, history: seedHistory(), messages: [], documents: [], verification: null, sections: [] };
     if (status !== "Pending") r.history.push({ title: `Moved to ${status}`, by: "System", at: "November 15, 2023 at 09:15 AM" });
     r.sections = detailSections(r);

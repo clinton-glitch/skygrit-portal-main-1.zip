@@ -83,10 +83,8 @@ export default function RequestDetails() {
           <Card className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"><p className="font-semibold">{r.type} Request <span className="mx-2 text-nav">•</span><span className="font-normal text-muted">{r.id}</span></p><span className="rounded-full bg-field px-3 py-1"><StatusDot status={r.status} /></span></Card>
           <Card><CardTitle>Client and Policy</CardTitle>
             <dl className="grid gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
-              <Info label="Client">{r.client ? <Link to={`/clients/${r.client.id}`} className="text-brand hover:underline">{r.client.name}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info>
-              <Info label="Client Segment">{r.client?.segment ?? "-"}</Info>
-              <Info label="Policy ID">{r.policy ? <Link to={`/policies/${r.policy.id}`} className="text-brand hover:underline">{r.policy.id}</Link> : "-"}</Info>
-              <Info label="Policy Name">{r.policy?.name ?? "-"}</Info>
+              <Info label="Client ID">{r.clientId ? <Link to={`/clients/${r.clientId}`} className="text-brand hover:underline">{r.clientId}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info>
+              <Info label="Policy ID">{r.policyId ? <Link to={`/policies/${r.policyId}`} className="text-brand hover:underline">{r.policyId}</Link> : "-"}</Info>
             </dl>
           </Card>
           {r.sections.map((s) => (
