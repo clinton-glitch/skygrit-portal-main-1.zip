@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { Check, Plane } from "lucide-react";
+import { Banknote, BedDouble, Check, MessageSquareText, Plane, Headset, UserRound } from "lucide-react";
 import { gsap } from "gsap";
 import { useMotion } from "../lib/motion";
 
@@ -12,6 +12,7 @@ type Moment = {
   example: ReactNode;
 };
 
+const optionIcons = [<Plane key="flight" className="size-5" />, <Banknote key="refund" className="size-5" />, <BedDouble key="hotel" className="size-5" />];
 const card = "rounded-2xl p-6 shadow-card sm:px-7";
 
 const moments: Moment[] = [
@@ -38,7 +39,7 @@ const moments: Moment[] = [
     dot: "border-blue",
     example: (
       <div className={`${card} bg-blue-90`}>
-        <p className="text-label text-blue-20">SMS from your airline</p>
+        <p className="flex items-center gap-2.5 text-label text-blue-20"><MessageSquareText aria-hidden className="size-5" />SMS from your airline</p>
         <p className="mt-3 text-body text-white">
           {"Flight SG-402 to Abuja is cancelled. Choose what happens next.".split(" ").map((w, i) => <span key={i} data-a="word">{w} </span>)}
         </p>
@@ -64,6 +65,7 @@ const moments: Moment[] = [
                 {i === 0 && <span data-a="pick" className="size-4.5 shrink-0 rounded-full border-[5.5px] border-blue bg-white" />}
               </span>
               {option}
+              <span aria-hidden className="ml-auto text-blue">{optionIcons[i]}</span>
             </li>
           ),
         )}
@@ -215,7 +217,7 @@ export default function HowItWorks() {
                     cardLeft ? "lg:col-start-3" : "lg:col-start-1 lg:text-right"
                   }`}
                 >
-                  <p className="text-label text-blue">{m.who}</p>
+                  <p className={`flex items-center gap-2 text-label text-blue ${cardLeft ? "" : "lg:justify-end"}`}>{cardLeft ? <Headset aria-hidden className="size-5" /> : <UserRound aria-hidden className="size-5" />}{m.who}</p>
                   <h3 className="mt-2 text-h2 text-navy">{m.title}</h3>
                   <p className="mt-2 text-body text-muted">{m.text}</p>
                 </div>

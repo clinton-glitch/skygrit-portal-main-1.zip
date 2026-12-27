@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { gsap } from "gsap";
-import { Link2 } from "lucide-react";
+import { Banknote, BellRing, Check, Link2, PlaneTakeoff, PlugZap, RadioTower, ScrollText, ShieldCheck, SlidersHorizontal, Ticket, Users, Wallet, Webhook } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useMotion } from "../lib/motion";
 
 type TileProps = {
+  icon: LucideIcon;
   title: string;
   text: string;
   className: string;
@@ -13,12 +15,13 @@ type TileProps = {
   children: ReactNode;
 };
 
-function Tile({ title, text, className, textClass, children }: TileProps) {
+function Tile({ icon: Icon, title, text, className, textClass, children }: TileProps) {
   return (
     <article
       className={`flex flex-col justify-between gap-10 rounded-[20px] p-6 sm:p-9 lg:min-h-[430px] lg:p-11 ${className}`}
     >
       <div>
+        <Icon aria-hidden className="mb-5 size-9" strokeWidth={1.75} />
         <h3 className="text-h2">{title}</h3>
         <p className={`mt-3.5 ${textClass}`}>{text}</p>
       </div>
@@ -27,10 +30,10 @@ function Tile({ title, text, className, textClass, children }: TileProps) {
   );
 }
 
-const choices = [
-  ["New flight", "Recommended first"],
-  ["Travel voucher", "For another trip"],
-  ["Refund", "Always available"],
+const choices: [string, string, LucideIcon][] = [
+  ["New flight", "Recommended first", PlaneTakeoff],
+  ["Travel voucher", "For another trip", Ticket],
+  ["Refund", "Always available", Banknote],
 ];
 
 /* Each rule, whether it starts on, and what happens when it is on or off. */
@@ -40,16 +43,16 @@ const rules: [string, boolean, string, string][] = [
   ["Offer a hotel after a long delay", false, "After a long delay, passengers see a hotel offer.", "After a long delay, passengers ask staff for a hotel."],
 ];
 
-const systems = [
-  "Passenger service system",
-  "Flight information system",
-  "Your own tools, by REST API",
+const systems: [string, LucideIcon][] = [
+  ["Passenger service system", Users],
+  ["Flight information system", RadioTower],
+  ["Your own tools, by REST API", Webhook],
 ];
 
-const log = [
-  ["Refund approved", "REQ-10001", "09:05"],
-  ["Policy updated", "Economy refunds", "08:58"],
-  ["Passengers alerted", "SG-402", "08:31"],
+const log: [string, string, string, LucideIcon][] = [
+  ["Refund approved", "REQ-10001", "09:05", Check],
+  ["Policy updated", "Economy refunds", "08:58", ScrollText],
+  ["Passengers alerted", "SG-402", "08:31", BellRing],
 ];
 
 export default function Benefits() {
@@ -82,14 +85,16 @@ export default function Benefits() {
 
         <div className="mt-10 grid gap-5 lg:mt-16 lg:grid-cols-12 lg:gap-6">
           <Tile
+            icon={Wallet}
             title="Keep more cash in the business"
             text="Rebooking offers and travel vouchers give passengers a good reason not to ask for their money back."
             className="bg-blue text-white lg:col-span-7"
             textClass="text-body text-blue-10"
           >
             <ul data-list="choices" className="grid gap-3 sm:grid-cols-3">
-              {choices.map(([name, note], i) => (
+              {choices.map(([name, note, Icon], i) => (
                 <li key={name} className={`rounded-xl px-5 py-5 ${i === 0 ? "bg-white" : "bg-blue-60"}`}>
+                  <Icon aria-hidden className={`mb-3 size-6 ${i === 0 ? "text-blue" : "text-blue-20"}`} />
                   <p className={`text-h3 ${i === 0 ? "text-navy" : ""}`}>{name}</p>
                   <p className={`mt-1 text-caption ${i === 0 ? "text-muted" : "text-blue-10"}`}>{note}</p>
                 </li>
@@ -98,6 +103,7 @@ export default function Benefits() {
           </Tile>
 
           <Tile
+            icon={SlidersHorizontal}
             title="Your rules, not ours"
             text="Set approval limits, workflows and message templates that match how you work."
             className="bg-navy text-white lg:col-span-5"
@@ -124,29 +130,31 @@ export default function Benefits() {
           </Tile>
 
           <Tile
+            icon={PlugZap}
             title="Fits what you already run"
             text="Skygrit connects to the systems your airline depends on."
             className="bg-blue-10 text-navy lg:col-span-5"
             textClass="text-body text-ink"
           >
             <ul data-list="systems" className="space-y-2.5">
-              {systems.map((s) => (
-                <li key={s} className="flex items-center justify-between gap-4 rounded-[10px] bg-white px-5 py-4 text-label">{s}<Link2 aria-hidden data-plug className="size-5 shrink-0 text-teal" /></li>
+              {systems.map(([s, Icon]) => (
+                <li key={s} className="flex items-center justify-between gap-4 rounded-[10px] bg-white px-5 py-4 text-label"><span className="flex items-center gap-3"><Icon aria-hidden className="size-5 shrink-0 text-blue" />{s}</span><Link2 aria-hidden data-plug className="size-5 shrink-0 text-teal" /></li>
               ))}
             </ul>
           </Tile>
 
           <Tile
+            icon={ShieldCheck}
             title="Every action is on record"
             text="Encrypted data, role-based access and a full audit trail, ready for NCAA reporting."
             className="bg-teal text-white lg:col-span-7"
             textClass="text-h3 max-lg:text-[1.5rem]"
           >
             <ul data-list="log" className="divide-y divide-line rounded-xl bg-white px-5 py-2 text-ink sm:px-6">
-              {log.map(([action, item, time]) => (
+              {log.map(([action, item, time, Icon]) => (
                 <li key={action} className="grid grid-cols-[1fr_auto] gap-x-4 py-4 sm:grid-cols-[1fr_1fr_auto]">
-                  <span className="text-label text-navy">{action}</span>
-                  <span className="text-caption text-muted max-sm:row-start-2">{item}</span>
+                  <span className="flex items-center gap-3 text-label text-navy"><Icon aria-hidden className="size-5 shrink-0 text-teal" />{action}</span>
+                  <span className="text-caption text-muted max-sm:row-start-2 max-sm:pl-8">{item}</span>
                   <span className="text-caption text-muted">{time}</span>
                 </li>
               ))}

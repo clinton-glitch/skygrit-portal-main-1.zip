@@ -25,7 +25,7 @@ export default function ButtonLink({
     <a
       href={href}
       {...(newTab && { target: "_blank", rel: "noreferrer" })}
-      className={`inline-flex min-h-14 items-center justify-center rounded-lg px-7 text-label transition-colors duration-200 ${styles[look]} ${className}`}
+      className={`inline-flex min-h-14 items-center justify-center gap-2.5 rounded-lg px-7 text-label transition-colors duration-200 ${styles[look]} ${className}`}
     >
       {children}
     </a>

@@ -1,4 +1,4 @@
-import { Download, MessageCircle } from "lucide-react";
+import { CalendarDays, CircleHelp, Download, MessageCircle } from "lucide-react";
 import plane from "../assets/plane.webp";
 import ButtonLink from "../components/ButtonLink";
 import { site } from "../config";
@@ -53,8 +53,8 @@ export default function Hero({ onAsk }: { onAsk: () => void }) {
           handle cancellations, rebooking, refunds and passenger alerts.
         </p>
         <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-4 lg:mt-7">
-          <ButtonLink href={site.demoUrl}>Request a demo</ButtonLink>
-          <ButtonLink href={site.whatsappUrl} look="secondary" newTab>Talk to our team</ButtonLink>
+          <ButtonLink href={site.demoUrl}><CalendarDays aria-hidden className="size-5" />Request a demo</ButtonLink>
+          <ButtonLink href={site.whatsappUrl} look="secondary" newTab><MessageCircle aria-hidden className="size-5" />Talk to our team</ButtonLink>
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-8">
         <a href={site.planUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-label text-blue-10 underline decoration-blue-40 underline-offset-4 hover:text-white">
@@ -62,7 +62,7 @@ export default function Hero({ onAsk }: { onAsk: () => void }) {
           Management plan (PDF)
         </a>
         <button type="button" onClick={onAsk} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-label text-blue-10 underline decoration-blue-40 underline-offset-4 hover:text-white">
-          <MessageCircle className="size-5" aria-hidden />
+          <CircleHelp className="size-5" aria-hidden />
           Ask a question
         </button>
         </div>

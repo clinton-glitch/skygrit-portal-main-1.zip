@@ -1,3 +1,4 @@
+import { CalendarDays, MessageCircle } from "lucide-react";
 import ButtonLink from "../components/ButtonLink";
 import { site } from "../config";
 import { gsap } from "gsap";
@@ -45,8 +46,8 @@ export default function CallToAction() {
           See Skygrit working with your own routes and rules.
         </p>
         <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
-          <ButtonLink href={site.demoUrl}>Request a demo</ButtonLink>
-          <ButtonLink href={site.whatsappUrl} look="secondary" newTab>Talk to our team</ButtonLink>
+          <ButtonLink href={site.demoUrl}><CalendarDays aria-hidden className="size-5" />Request a demo</ButtonLink>
+          <ButtonLink href={site.whatsappUrl} look="secondary" newTab><MessageCircle aria-hidden className="size-5" />Talk to our team</ButtonLink>
         </div>
       </div>
     </section>

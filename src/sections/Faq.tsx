@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Handshake, Info, Plus, Server, TrendingUp, UserRound } from "lucide-react";
 import FaqAnswer from "../components/FaqAnswer";
 import { faqGroups } from "../data/faq";
+
+const icons = [Info, UserRound, TrendingUp, Server, Handshake];
 
 export default function Faq({ onAsk }: { onAsk: () => void }) {
   const [group, setGroup] = useState(0);
@@ -15,11 +17,12 @@ export default function Faq({ onAsk }: { onAsk: () => void }) {
             <button type="button" onClick={onAsk} className="cursor-pointer font-bold text-blue underline underline-offset-4 hover:text-blue-60">ask the Skygrit assistant</button>.
           </p>
           <div role="group" aria-label="Topics" className="mt-8 flex flex-col items-start gap-1 lg:mt-10">
-            {faqGroups.map((g, i) => (
-              <button key={g.title} type="button" aria-pressed={i === group} onClick={() => setGroup(i)} className={`min-h-12 w-full cursor-pointer rounded-lg px-4 py-3 text-left text-label transition-colors duration-200 ${i === group ? "bg-blue text-white" : "text-navy hover:bg-blue-10"}`}>
+            {faqGroups.map((g, i) => { const Icon = icons[i]; return (
+              <button key={g.title} type="button" aria-pressed={i === group} onClick={() => setGroup(i)} className={`flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 text-left text-label transition-colors duration-200 ${i === group ? "bg-blue text-white" : "text-navy hover:bg-blue-10"}`}>
+                <Icon aria-hidden className="size-5 shrink-0" />
                 {g.title}
               </button>
-            ))}
+            ); })}
           </div>
         </div>
         <div key={group} className="border-t border-blue-20">

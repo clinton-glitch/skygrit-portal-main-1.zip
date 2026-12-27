@@ -1,5 +1,5 @@
 import { gsap } from "gsap";
-import { Check } from "lucide-react";
+import { Check, MonitorCheck, Smartphone } from "lucide-react";
 import { useMotion } from "../lib/motion";
 import staff from "../assets/staff-portal.webp";
 import passenger from "../assets/passenger-app.webp";
@@ -7,10 +7,12 @@ import passenger from "../assets/passenger-app.webp";
 const apps = [
   {
     name: "Staff portal",
+    icon: MonitorCheck,
     text: "Approve, decline or review requests, set refund and compensation rules by ticket class, and see results as they happen. It carries your airline’s own name and logo.",
   },
   {
     name: "Passenger app",
+    icon: Smartphone,
     text: "Passengers sign in with a booking reference, see what happened to their flight, choose what works for them and track every request.",
   },
 ];
@@ -80,7 +82,7 @@ export default function Apps() {
         <div className="mt-12 grid gap-10 md:grid-cols-2 lg:mt-18 lg:gap-20">
           {apps.map((app) => (
             <div key={app.name} className="border-t-[1.5px] border-blue-50 pt-7">
-              <h3 className="text-h2 text-white">{app.name}</h3>
+              <h3 className="flex items-center gap-3.5 text-h2 text-white"><app.icon aria-hidden className="size-8 text-blue-30" />{app.name}</h3>
               <p className="mt-3.5 text-body text-blue-10">{app.text}</p>
             </div>
           ))}

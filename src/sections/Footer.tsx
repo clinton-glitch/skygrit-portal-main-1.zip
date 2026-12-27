@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { Mail, MessageCircle, Send } from "lucide-react";
 import logo from "../assets/logo-white.svg";
 import xIcon from "../assets/x.svg";
 import instagramIcon from "../assets/instagram.svg";
@@ -38,9 +39,8 @@ export default function Footer() {
               Post-booking management for airlines, by June.
             </p>
             <p className="mt-4 text-caption text-blue-20">
-              <a href={site.demoUrl} className="inline-block py-1.5 hover:text-white">{site.partnerships}</a>
-              <br />
-              <a href={site.whatsappUrl} target="_blank" rel="noreferrer" className="inline-block py-1.5 hover:text-white">WhatsApp +234 705 024 7379</a>
+              <a href={site.demoUrl} className="flex w-fit items-center gap-2.5 py-1.5 hover:text-white"><Mail aria-hidden className="size-5" />{site.partnerships}</a>
+              <a href={site.whatsappUrl} target="_blank" rel="noreferrer" className="flex w-fit items-center gap-2.5 py-1.5 hover:text-white"><MessageCircle aria-hidden className="size-5" />WhatsApp +234 705 024 7379</a>
             </p>
           </div>
 
@@ -85,8 +85,9 @@ export default function Footer() {
                 />
                 <button
                   type="submit"
-                  className="h-14 cursor-pointer rounded-lg bg-white px-7 text-label text-navy transition-colors duration-200 hover:bg-blue-10"
+                  className="flex h-14 cursor-pointer items-center justify-center gap-2.5 rounded-lg bg-white px-7 text-label text-navy transition-colors duration-200 hover:bg-blue-10"
                 >
+                  <Send aria-hidden className="size-5" />
                   Subscribe
                 </button>
               </div>
