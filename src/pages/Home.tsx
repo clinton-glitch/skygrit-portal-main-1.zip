@@ -16,7 +16,7 @@ const REASONS: [string, string, LucideIcon][] = [
   ["Build faster", "Go from idea to working product in weeks, not months.", Rocket],
   ["Spend less", "Cut infrastructure costs by up to 70% with better use of resources.", PiggyBank],
   ["Grow without rebuilding", "The same base carries you from first version to enterprise.", TrendingUp],
-  ["Stay compliant", "NDPR, GDPR, ISO 27001 and PCI-DSS are part of the foundation, not an extra.", ShieldCheck],
+  ["Stay compliant", "GDPR, ISO 27001 and PCI-DSS are part of the foundation, not an extra.", ShieldCheck],
 ];
 
 export default function Home() {
@@ -27,7 +27,7 @@ export default function Home() {
       <section className="overflow-hidden bg-plum text-white">
         <div className="wrap grid items-center gap-10 pt-10 lg:min-h-[calc(100svh-5rem)] lg:grid-cols-[7fr_5fr] lg:gap-6 lg:py-10">
           <div>
-            <h1 className="text-display">The digital backbone for Africa's next billion-dollar companies</h1>
+            <h1 className="text-display">The digital backbone for the next billion-dollar companies</h1>
             <p className="mt-7 max-w-[48ch] text-lead text-lilac">June gives you the core systems every business needs, ready to build on. Launch sooner, and grow on the same base.</p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row"><Action to={site.demoUrl}><CalendarDays aria-hidden className="size-5" />Book a demo</Action><Action to="/solutions" look="outline">Explore solutions<ArrowRight aria-hidden className="size-5" /></Action></div>
           </div>

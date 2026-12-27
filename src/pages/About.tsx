@@ -18,7 +18,7 @@ export default function About() {
     <>
       <section className="overflow-hidden bg-plum text-white">
         <div className="wrap grid items-center gap-10 py-16 lg:grid-cols-[8fr_4fr] lg:py-24">
-          <div><h1 className="text-display">We build what African business runs on</h1><p className="mt-7 max-w-[52ch] text-lead text-lilac">June is a cloud platform for builders and businesses. Think of us as the CTO you never see.</p></div>
+          <div><h1 className="text-display">We build what modern business runs on</h1><p className="mt-7 max-w-[52ch] text-lead text-lilac">June is a cloud platform for builders and businesses. Think of us as the CTO you never see.</p></div>
           <Mark className="hidden h-[360px] w-auto justify-self-end lg:block" />
         </div>
       </section>
@@ -37,7 +37,7 @@ export default function About() {
       </section>
       <section className="grid lg:grid-cols-2">
         <div className="bg-lilac px-[clamp(1.25rem,4vw,3.5rem)] py-16 lg:py-24"><IconTile icon={Target} className="bg-plum text-white" /><h2 className="mt-6 text-h1">Our mission</h2><p className="mt-6 max-w-[44ch] text-lead">Give founders and businesses secure, high-performance digital infrastructure to build, launch and scale without starting from scratch.</p></div>
-        <div className="bg-deep px-[clamp(1.25rem,4vw,3.5rem)] py-16 text-white lg:py-24"><IconTile icon={Eye} className="bg-white text-deep" /><h2 className="mt-6 text-h1">Our vision</h2><p className="mt-6 max-w-[44ch] text-lead">Power Africa's future with the scalable technology every founder, small business and enterprise needs to thrive.</p></div>
+        <div className="bg-deep px-[clamp(1.25rem,4vw,3.5rem)] py-16 text-white lg:py-24"><IconTile icon={Eye} className="bg-white text-deep" /><h2 className="mt-6 text-h1">Our vision</h2><p className="mt-6 max-w-[44ch] text-lead">Power businesses everywhere with the scalable technology every founder, small business and enterprise needs to thrive.</p></div>
       </section>
       <section className="section-y bg-white">
         <div className="wrap">

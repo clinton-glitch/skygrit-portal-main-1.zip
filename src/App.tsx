@@ -12,7 +12,7 @@ const TITLES: Record<string, string> = { "/about": "About June", "/solutions": "
 export default function App() {
   const { pathname } = useLocation();
   useEffect(() => {
-    document.title = TITLES[pathname] ?? "June | The digital backbone for Africa's next billion-dollar companies";
+    document.title = TITLES[pathname] ?? "June | The digital backbone for the next billion-dollar companies";
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
   return (
