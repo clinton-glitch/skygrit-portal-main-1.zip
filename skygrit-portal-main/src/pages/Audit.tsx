@@ -2,14 +2,17 @@ import { useState } from "react";
 import { ChevronDown, Download, LogIn } from "lucide-react";
 import { Button, Card, Loading, PageHeader, Pager, SearchBox, Tabs } from "../components/ui";
 import { downloadCsv } from "../lib/format";
+import { useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
+
+const TABS = ["User Activity Log", "Policy Activity Log"];
 
 interface Entry { user: string; activity: string; description: string; kind: "user" | "policy"; at: string }
 interface Data { users: { name: string; role: string }[]; entries: Entry[] }
 
 export default function Audit() {
   const { data, error, reload } = useData<Data>("/audit");
-  const [tab, setTab] = useState("User Activity Log");
+  const [tab, setTab] = useTab(TABS, "/audit");
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState("");
   const [closed, setClosed] = useState<string[]>([]);
@@ -27,7 +30,7 @@ export default function Audit() {
   return (
     <>
       <PageHeader title="Audit Trail" sub="Track all logged activities here"><Button onClick={() => downloadCsv(`skygrit-audit-${user.toLowerCase().replace(/\W+/g, "-")}`, ["User", "Activity", "Description", "Time Logged"], entries.map((e) => [e.user, e.activity, e.description, e.at]))}><Download className="size-4" aria-hidden />Download Report</Button></PageHeader>
-      <Tabs items={["User Activity Log", "Policy Activity Log"]} value={tab} onChange={(t) => { setTab(t); setPage(0); }} />
+      <Tabs items={TABS} value={tab} onChange={(t) => { setTab(t); setPage(0); }} />
       <Card className="mt-3 p-5 sm:p-6">
         <SearchBox placeholder="Search by user name" value={search} onChange={setSearch} className="sm:w-96" />
         <div className="mt-5 grid items-start gap-7 xl:grid-cols-[390px_1fr]">

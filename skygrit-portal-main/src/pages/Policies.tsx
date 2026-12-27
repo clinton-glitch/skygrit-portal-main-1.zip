@@ -1,16 +1,18 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, EllipsisVertical, Info as InfoIcon, Pencil, Plus } from "lucide-react";
 import { useToast } from "../components/toast";
 import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Input, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
 import { api } from "../lib/api";
 import { downloadCsv } from "../lib/format";
+import { slug, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
 import type { Policy } from "../types";
 
 const VIEWS = ["Policy Matrix", "Refund", "Reprotection", "Compensation", "Accommodation"];
+const REGIONS = ["Domestic Flight", "International Flight", "Regional Flight"];
 const box = "h-9 w-full min-w-20 rounded-md border border-[#d9dde1] bg-white px-2.5 focus:border-brand focus:outline-none";
 const swap = <T,>(list: T[], i: number, v: T) => list.map((x, j) => (j === i ? v : x));
 
@@ -74,7 +76,7 @@ function Matrix({ p, set, editing, setEditing }: { p: Policy; set: (p: Policy) =
 }
 
 function Refund({ p, set }: { p: Policy; set: (p: Policy) => void }) {
-  const [reason, setReason] = useState("No Show");
+  const [reason, setReason] = useTab(Object.keys(p.refund), `/policies/${p.id}/refund`);
   const rows = p.refund[reason];
   const put = (i: number, j: number, v: string) => set({ ...p, refund: { ...p.refund, [reason]: swap(rows, i, { ...rows[i], values: swap(rows[i].values, j, v) }) } });
   return (
@@ -109,7 +111,7 @@ function Compensation({ p, set }: { p: Policy; set: (p: Policy) => void }) {
 
 function Editor({ policy, onSaved }: { policy: Policy; onSaved: (p: Policy, m: string) => void }) {
   const [p, set] = useState(policy);
-  const [view, setView] = useState("Policy Matrix");
+  const [view, setView] = useTab(VIEWS, `/policies/${policy.id}`);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false);
   const { busy, error, save } = useSave();
@@ -147,23 +149,26 @@ function DetailsModal({ p, busy, error, onSave, onClose }: { p: Policy; busy: bo
 export default function Policies() {
   const toast = useToast();
   const { data, setData, error, reload } = useData<Policy[]>("/policies");
-  const [region, setRegion] = useState("Domestic Flight");
+  const navigate = useNavigate();
+  const { id } = useParams();
+  const region = REGIONS.find((r) => slug(r) === id) ?? REGIONS[0];
+  const from = (useLocation().state as { policy?: string } | null)?.policy;
   const [search, setSearch] = useState("");
-  const [id, setId] = useState("");
   const [saved, setSaved] = useState(0);
   if (!data) return <Loading error={error} retry={reload} />;
   const list = data.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const policy = data.find((p) => p.id === id) ?? data[0];
+  const policy = data.find((p) => p.id === (region === REGIONS[0] ? id : from)) ?? data[0];
+  const open = (path: string) => navigate(path, { state: { keepScroll: true, policy: policy.id } });
   return (
     <>
       <PageHeader title="Policy Management" sub="Manage system rules and configurations"><ButtonLink to="/policies/upgrade" className="border-transparent! text-brand!">Upgrade and Downgrade Setup</ButtonLink><ButtonLink to="/policies/new" look="primary"><Plus className="size-4" aria-hidden />New Policy</ButtonLink></PageHeader>
       <div className="grid items-start gap-6 xl:grid-cols-[300px_1fr] 2xl:grid-cols-[440px_1fr]">
         <Card className="overflow-hidden"><div className="p-4"><SearchBox placeholder="Search policies" value={search} onChange={setSearch} className="sm:w-full!" /></div>
-          <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy.id} onClick={() => setId(p.id)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="text-base font-medium">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">No policies match your search.</li>}</ul>
+          <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy.id} onClick={() => open(`/policies/${p.id}`)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="text-base font-medium">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">No policies match your search.</li>}</ul>
         </Card>
         <div className="min-w-0 space-y-6">
-          <div role="group" aria-label="Flight type" className="flex w-fit max-w-full flex-wrap rounded-full bg-[#edf2fa]">{["Domestic Flight", "International Flight", "Regional Flight"].map((r) => <button key={r} type="button" aria-pressed={r === region} onClick={() => setRegion(r)} className={`h-11 rounded-full px-6 font-medium ${r === region ? "bg-brand text-white" : "hover:text-brand"}`}>{r}</button>)}</div>
-          {region === "Domestic Flight" ? <Editor key={policy.id + saved} policy={policy} onSaved={(next, m) => { setData(data.map((x) => (x.id === next.id ? next : x))); setSaved(saved + 1); toast(m); }} />
+          <div role="group" aria-label="Flight type" className="flex w-fit max-w-full flex-wrap rounded-full bg-[#edf2fa]">{REGIONS.map((r) => <button key={r} type="button" aria-pressed={r === region} onClick={() => open(`/policies/${r === REGIONS[0] ? policy.id : slug(r)}`)} className={`h-11 rounded-full px-6 font-medium ${r === region ? "bg-brand text-white" : "hover:text-brand"}`}>{r}</button>)}</div>
+          {region === REGIONS[0] ? <Editor key={policy.id + saved} policy={policy} onSaved={(next, m) => { setData(data.map((x) => (x.id === next.id ? next : x))); setSaved(saved + 1); toast(m); }} />
             : <Card className="px-6 py-20 text-center"><p className="text-lg font-semibold">No {region.toLowerCase()} rules yet</p><p className="mt-1 text-muted">Only domestic rules have been designed so far.</p></Card>}
         </div>
       </div>

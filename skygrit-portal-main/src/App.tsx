@@ -21,10 +21,12 @@ import Users from './pages/Users'
 import Roles from './pages/Roles'
 import Audit from './pages/Audit'
 import NotReady from './pages/NotReady'
+import { CLIENT_TABS, REQUEST_TABS, slug } from './lib/tabs'
 
 function App() {
-  const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  const { pathname, state } = useLocation()
+  const keepScroll = !!state?.keepScroll
+  useEffect(() => { if (!keepScroll) window.scrollTo(0, 0) }, [pathname, keepScroll])
 
   return (
     <ToastProvider>
@@ -34,8 +36,10 @@ function App() {
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/requests" element={<Requests />} />
+          {REQUEST_TABS.slice(1).map((t) => <Route key={t} path={`/requests/${slug(t)}`} element={<Requests />} />)}
           <Route path="/requests/:id" element={<RequestDetails />} />
           <Route path="/clients" element={<Clients />} />
+          {CLIENT_TABS.slice(1).map((t) => <Route key={t} path={`/clients/${slug(t)}`} element={<Clients />} />)}
           <Route path="/clients/new" element={<ClientForm />} />
           <Route path="/clients/units" element={<BusinessUnits />} />
           <Route path="/clients/approvals" element={<Approvals />} />
@@ -45,20 +49,21 @@ function App() {
           <Route path="/policies" element={<Policies />} />
           <Route path="/policies/new" element={<NewPolicy />} />
           <Route path="/policies/upgrade" element={<UpgradeSetup />} />
+          <Route path="/policies/:id/:view?/:reason?" element={<Policies />} />
           <Route path="/notifications" element={<Notifications />} />
-          <Route path="/notifications/instant" element={<InstantNotification />} />
+          <Route path="/notifications/instant/:step?" element={<InstantNotification />} />
           <Route path="/notifications/templates/new" element={<TemplateForm />} />
-          <Route path="/notifications/templates/:id" element={<TemplateDetails />} />
+          <Route path="/notifications/templates/:id/:tab?" element={<TemplateDetails />} />
           <Route path="/notifications/templates/:id/edit" element={<TemplateForm />} />
           <Route path="/notifications/triggers/new" element={<TriggerForm />} />
           <Route path="/notifications/triggers/:id/edit" element={<TriggerForm />} />
-          <Route path="/notifications/channels/:id" element={<ChannelForm />} />
+          <Route path="/notifications/channels/:id/:tab?" element={<ChannelForm />} />
           <Route path="/notifications/:view" element={<Notifications />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/reports/:tab" element={<Reports />} />
           <Route path="/users" element={<Users />} />
           <Route path="/users/roles" element={<Roles />} />
-          <Route path="/audit" element={<Audit />} />
+          <Route path="/audit/:tab?" element={<Audit />} />
           <Route path="/help" element={<NotReady title="Help & Support" />} />
           <Route path="/manual" element={<NotReady title="User Manual" />} />
           <Route path="/settings" element={<NotReady title="Settings" />} />

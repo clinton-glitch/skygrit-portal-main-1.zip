@@ -4,11 +4,11 @@ import { ChevronDown, Filter, RefreshCw } from "lucide-react";
 import { requestColumns } from "../lib/requestColumns";
 import { useToast } from "../components/toast";
 import { Button, Card, Check, Chip, DateRange, Loading, Menu, MenuItem, PageHeader, Pager, SearchBox, StatusDot, Table, Tabs, boxTrigger } from "../components/ui";
+import { REQUEST_TABS, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { downloadCsv, inRange, naira } from "../lib/format";
 import type { RequestRow } from "../types";
 
-const TABS = ["All", "Cancellation", "Accommodation", "Rebooking", "Reprotection", "Compensation"];
 const STATUSES = ["Pending", "Review", "In Progress", "Approved", "Declined", "Cancelled"];
 const UNITS = ["Commercial", "Non-Commercial", "Others"];
 
@@ -22,9 +22,9 @@ export default function Requests() {
   const [size, setSize] = useState(10);
   const { data, error, loading, reload } = useData<RequestRow[]>("/requests");
 
-  const tab = TABS.includes(params.get("type") ?? "") ? params.get("type")! : "All";
+  const [tab, setTab] = useTab(REQUEST_TABS, "/requests");
   const statuses = params.getAll("status");
-  const set = (type: string, status: string[]) => { const p = new URLSearchParams(); if (type !== "All") p.set("type", type); status.forEach((s) => p.append("status", s)); setParams(p, { replace: true }); setPage(0); };
+  const setStatuses = (status: string[]) => { const p = new URLSearchParams(); status.forEach((s) => p.append("status", s)); setParams(p, { replace: true }); setPage(0); };
   const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   if (!data) return <Loading error={error} retry={reload} />;
@@ -40,17 +40,17 @@ export default function Requests() {
   return (
     <>
       <PageHeader title="Requests" sub="Track all requests here"><DateRange value={range} onChange={(r) => { setRange(r); setPage(0); }} /></PageHeader>
-      <Tabs items={TABS} value={tab} onChange={(t) => set(t, statuses)} />
+      <Tabs items={REQUEST_TABS} value={tab} onChange={(t) => { setTab(t); setPage(0); }} />
       <Card className="mt-8">
         <div className="no-print flex flex-wrap items-center gap-3 px-6 pt-5 pb-3">
           <Menu label="Filter" align="left" trigger={<span className={boxTrigger}><Filter className="size-4" aria-hidden />Filter<ChevronDown className="size-4" aria-hidden /></span>}>
-            {() => <div className="space-y-2.5 px-4 py-2"><p className="font-semibold">Status</p>{STATUSES.map((s) => <div key={s}><Check label={s} checked={statuses.includes(s)} onChange={() => set(tab, flip(statuses, s))} /></div>)}<p className="pt-1 font-semibold">Business unit</p>{UNITS.map((u) => <div key={u}><Check label={u} checked={units.includes(u)} onChange={() => { setUnits(flip(units, u)); setPage(0); }} /></div>)}</div>}
+            {() => <div className="space-y-2.5 px-4 py-2"><p className="font-semibold">Status</p>{STATUSES.map((s) => <div key={s}><Check label={s} checked={statuses.includes(s)} onChange={() => setStatuses(flip(statuses, s))} /></div>)}<p className="pt-1 font-semibold">Business unit</p>{UNITS.map((u) => <div key={u}><Check label={u} checked={units.includes(u)} onChange={() => { setUnits(flip(units, u)); setPage(0); }} /></div>)}</div>}
           </Menu>
           <SearchBox placeholder="Search by phone number" value={query} onChange={(v) => { setQuery(v); setPage(0); }} className="mr-auto sm:w-80" />
           <Button busy={loading} onClick={() => reload().then(() => toast("The list is up to date."))}>{!loading && <RefreshCw className="size-4" aria-hidden />}Refresh</Button>
           <Menu label="Download" trigger={<span className={boxTrigger}>Download<ChevronDown className="size-4" aria-hidden /></span>}>{(close) => <><MenuItem onClick={() => { close(); csv(); }}>CSV (Excel)</MenuItem><MenuItem onClick={() => { close(); setTimeout(() => window.print()); }}>Print or save as PDF</MenuItem></>}</Menu>
         </div>
-        {filters.length > 0 && <div className="no-print flex flex-wrap items-center gap-2 px-6 pb-3">{filters.map((f) => <span key={f} className="rounded-md bg-field px-3 py-1.5 text-xs font-medium">{f}</span>)}<Button size="sm" look="redOutline" onClick={() => { setUnits([]); set(tab, []); }}>Clear filter</Button></div>}
+        {filters.length > 0 && <div className="no-print flex flex-wrap items-center gap-2 px-6 pb-3">{filters.map((f) => <span key={f} className="rounded-md bg-field px-3 py-1.5 text-xs font-medium">{f}</span>)}<Button size="sm" look="redOutline" onClick={() => { setUnits([]); setStatuses([]); }}>Clear filter</Button></div>}
         <Table dense rows={rows.slice(at * size, (at + 1) * size)} rowKey={(r) => r.id} empty="No requests match your search." columns={[...requestColumns,
           { head: "Refund ID", className: "hidden 2xl:table-cell", cell: (r) => r.refundId ?? "-" }, { head: "Refund Value", className: "hidden 2xl:table-cell", cell: (r) => (r.refundValue ? naira(r.refundValue) : "-") },
           { head: "Business Unit", cell: (r) => <Chip>{r.unit}</Chip> }, { head: "Status", cell: (r) => <StatusDot status={r.status} /> },
