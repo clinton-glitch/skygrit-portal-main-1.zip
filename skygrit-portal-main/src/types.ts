@@ -4,7 +4,7 @@ export interface Section { title: string; fields?: Field[]; note?: Field; compar
 
 export interface RequestRow {
   id: string; date: string; customer: string; type: string; email: string; phone: string; amount: number; unit: string;
-  status: Status; refundId: string | null; refundValue: number | null;
+  status: Status; /* The same as the request ID. Only refunds have one. */ refundId: string | null; refundValue: number | null;
 }
 export interface RequestDetail extends RequestRow {
   sections: Section[];

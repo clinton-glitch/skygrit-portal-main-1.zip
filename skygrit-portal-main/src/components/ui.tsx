@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { ArrowLeft, Calendar, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Inbox, Loader2, Search, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -141,6 +141,17 @@ export function Menu({ label, children, trigger, align = "right" }: { label: str
   const [at, setAt] = useState<{ top: number; left?: number; right?: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // Keep the list inside the page: never over the side menu or past the edges of the screen.
+  useLayoutEffect(() => {
+    const box = panel.current, button = ref.current?.getBoundingClientRect();
+    if (!at || !box || !button) return;
+    const { left, width, height, top } = box.getBoundingClientRect(), gap = 8;
+    const from = (document.querySelector("main")?.getBoundingClientRect().left ?? 0) + gap, to = document.documentElement.clientWidth - gap;
+    const x = left < from ? Math.max(from, button.left) : left;
+    box.style.right = "auto";
+    box.style.left = `${Math.max(gap, Math.min(x, to - width))}px`;
+    box.style.top = `${Math.max(gap, Math.min(top, window.innerHeight - height - gap))}px`;
+  }, [at]);
   useEffect(() => {
     if (!at) return;
     const inside = (e: Event) => e.target instanceof Node && (ref.current?.contains(e.target) || panel.current?.contains(e.target));

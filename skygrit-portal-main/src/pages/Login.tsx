@@ -1,27 +1,34 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import AuthShell from "../components/AuthShell";
 import { Button, Input, Labeled } from "../components/ui";
+import { signIn, signedIn } from "../lib/session";
 import { START_PAGES } from "../lib/tabs";
 import { portalData } from "../mockData/portalData";
 import type { MySettings } from "../types";
 
 export default function Login() {
   const navigate = useNavigate();
+  const { from, ended } = (useLocation().state ?? {}) as { from?: string; ended?: boolean };
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
 
+  /* Back to the page that was asked for, or the chosen start page. */
+  const home = START_PAGES[(portalData.preferences[0] as MySettings).start] ?? "/dashboard";
+  if (signedIn()) return <Navigate to={from ?? home} replace />;
+
   function submit(e: FormEvent) {
     e.preventDefault();
-    const me = portalData.preferences[0] as MySettings;
-    navigate(START_PAGES[me.start] ?? "/dashboard");
+    signIn();
+    navigate(from ?? home, { replace: true });
   }
 
   return (
     <AuthShell title="Log in to Skygrit">
+        {ended && <p role="status" className="mt-8 rounded-lg bg-brand-soft px-4 py-3 text-[13px] text-ink-2">Your session has ended. Log in to carry on.</p>}
         <form onSubmit={submit}>
           <div className="mt-9 space-y-6">
             <Input label="Email" type="email" autoComplete="username" placeholder="name@airline.com" value={email} onChange={(e) => setEmail(e.target.value)} />

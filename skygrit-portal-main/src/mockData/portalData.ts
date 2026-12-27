@@ -183,7 +183,7 @@ function seedRequests() {
   const add = (n: number, row: (typeof ROWS)[0], type: string, status: Status) => {
     const [date, customer, email, amount, unit] = row;
     const r: RequestDetail = { id: `REQ-${n}`, date, customer, type, email, phone: `+234 80${(n % 9) + 1} 234 56${String(n % 100).padStart(2, "0")}`, amount, unit, status,
-      refundId: null, refundValue: ["Approved", "In Progress"].includes(status) ? amount : null, history: seedHistory(), messages: [], documents: [], verification: null, sections: [] };
+      refundId: ["Cancellation", "Refund"].includes(type) ? `REQ-${n}` : null, refundValue: ["Approved", "In Progress"].includes(status) ? amount : null, history: seedHistory(), messages: [], documents: [], verification: null, sections: [] };
     if (status !== "Pending") r.history.push({ title: `Moved to ${status}`, by: "System", at: "November 15, 2023 at 09:15 AM" });
     r.sections = detailSections(r);
     if (["Cancellation", "Refund"].includes(type)) r.fare = fare(amount);

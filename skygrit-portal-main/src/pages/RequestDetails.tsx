@@ -94,7 +94,7 @@ export default function RequestDetails() {
             <Card><CardTitle>Fare Breakdown</CardTitle>
               <div className="p-6">
                 <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3"><Info label="Base Fare">{naira(r.fare.base)}</Info><Info label="Tax & Govt. Fees">{naira(r.fare.taxes)}</Info><Info label="Fuel Surcharge">{naira(r.fare.fuel)}</Info><Info label="Airport Service Fee">{naira(r.fare.service)}</Info><Info label="Ancillary (Seat + Bag)">{naira(r.fare.ancillary)}</Info><Info label="Total"><span className="text-xl font-semibold">{naira(total)}</span></Info></dl>
-                <div className="mt-6 rounded-lg border border-[#d6e4fb] bg-brand-soft px-5 py-4"><p className="text-[13px] text-ink-2">Refund Amount</p><p className="mt-1 text-lg font-semibold">{r.refundValue ? naira(r.refundValue) : "-"}</p></div>
+                <div className="mt-6 rounded-lg border border-[#d6e4fb] bg-brand-soft px-5 py-4"><dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2"><div><dt className="text-[13px] text-ink-2">Refund ID</dt><dd className="mt-1 text-lg font-semibold">{r.refundId ?? "-"}</dd></div><div><dt className="text-[13px] text-ink-2">Refund Amount</dt><dd className="mt-1 text-lg font-semibold">{r.refundValue ? naira(r.refundValue) : "-"}</dd></div></dl></div>
               </div>
             </Card>
           )}

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
+import RequireLogin from './components/RequireLogin'
 import Dashboard from './components/Dashboard'
 import ToastProvider from './components/ToastProvider'
 import Login from './pages/Login'
@@ -39,6 +40,7 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/auth/set-password" element={<SetPassword invite />} />
         <Route path="/auth/reset-password" element={<SetPassword invite={false} />} />
+        <Route element={<RequireLogin />}>
         <Route element={<Layout />}>
           <Route path="/passengers" element={<Passengers />} />
           <Route path="/dashboard" element={<Dashboard />} />
@@ -76,6 +78,7 @@ function App() {
           <Route path="/manual/:topic?" element={<Manual />} />
           <Route path="/settings" element={<Settings />} />
           {SETTINGS_TABS.slice(1).map((t) => <Route key={t} path={`/settings/${slug(t)}`} element={<Settings />} />)}
+        </Route>
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
