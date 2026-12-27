@@ -60,16 +60,16 @@ export default function Apps() {
             src={staff}
             alt="Staff portal dashboard with refund totals, requests waiting for approval and a chart of request trends"
             width={2000}
-            height={1702}
+            height={1536}
             loading="lazy"
             className="relative h-auto w-[92%] rounded-lg shadow-screen lg:w-[73%] lg:rounded-[18px]"
           />
           <img
             data-pax
             src={passenger}
-            alt="Passenger app showing a cancelled Lagos to Abuja flight, with options to accept a new flight, rebook, or ask for a refund, hotel or compensation"
+            alt="Passenger app showing a cancelled New York to London flight, with options to accept a new flight, rebook, or ask for a refund, hotel or compensation"
             width={2000}
-            height={1763}
+            height={1554}
             loading="lazy"
             className="absolute bottom-0 right-0 h-auto w-[62%] rounded-lg shadow-screen lg:w-[47.3%] lg:rounded-[18px]"
           />

@@ -21,10 +21,10 @@ function FlightCard({ status, tone, flight, className = "" }: FlightCardProps) {
         {status}
       </p>
       <p className="mt-2 flex items-center gap-4 text-h2 text-navy lg:mt-3">
-        <abbr title="Lagos" className="no-underline">LOS</abbr>
+        <abbr title="New York" className="no-underline">JFK</abbr>
         <span className="w-16 border-t-2 border-dashed border-blue-30 lg:w-21" aria-hidden />
         <span className="sr-only">to</span>
-        <abbr title="Abuja" className="no-underline">ABV</abbr>
+        <abbr title="London" className="no-underline">LHR</abbr>
       </p>
       <p className="mt-1.5 text-caption text-muted lg:mt-3">{flight}</p>
     </div>

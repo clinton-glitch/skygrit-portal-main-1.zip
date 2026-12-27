@@ -3,15 +3,15 @@ import Flaps from "../components/Flaps";
 import { calm } from "../lib/motion";
 
 const others = [
-  ["08:45", "SG-118", "ACCRA", "ACC"],
+  ["08:45", "SG-118", "PARIS", "CDG"],
   ["09:10", "SG-231", "KIGALI", "KGL"],
-  ["09:25", "SG-517", "ENUGU", "ENU"],
+  ["09:25", "SG-517", "DUBAI", "DXB"],
 ];
 
 /* What happens to SG-402, step by step. */
 const steps = [
   { time: "08:30", flight: "SG-402", status: "ON TIME", tone: "text-white", note: "Four flights this morning, all on time." },
-  { time: "08:30", flight: "SG-402", status: "CANCELLED", tone: "text-[#ff8093]", note: "SG-402 to Abuja is cancelled. Skygrit picks it up." },
+  { time: "08:30", flight: "SG-402", status: "CANCELLED", tone: "text-[#ff8093]", note: "SG-402 to London is cancelled. Skygrit picks it up." },
   { time: "08:30", flight: "SG-402", status: "ALERT SENT", tone: "text-[#ffc861]", note: "Every passenger is told, with a link to choose what happens next." },
   { time: "10:00", flight: "SG-405", status: "REBOOKED", tone: "text-[#5fdccd]", note: "They accept a new flight: SG-405, tomorrow at 10:00." },
 ];
@@ -72,7 +72,7 @@ export default function Board() {
 
         <div ref={board} className="board mt-10 rounded-[20px] bg-blue-90 p-3 pt-4 sm:p-8 lg:mt-14 lg:p-11">
           <table className="w-full text-left">
-            <caption className="sr-only">Example departures from Lagos</caption>
+            <caption className="sr-only">Example departures from New York</caption>
             <thead>
               <tr className="text-caption text-blue-20">
                 <th scope="col" className="max-sm:hidden">Time</th>
@@ -82,7 +82,7 @@ export default function Board() {
               </tr>
             </thead>
             <tbody>
-              <Row time={now.time} flight={now.flight} city="ABUJA" code="ABV" status={now.status} tone={now.tone} />
+              <Row time={now.time} flight={now.flight} city="LONDON" code="LHR" status={now.status} tone={now.tone} />
               {others.map(([time, flight, city, code]) => (
                 <Row key={flight} time={time} flight={flight} city={city} code={code} status="ON TIME" />
               ))}

@@ -27,7 +27,7 @@ const moments: Moment[] = [
           <p aria-hidden data-a="before" className="col-start-1 row-start-1 flex items-center gap-2.5 opacity-0"><span className="size-3 rounded-full bg-success" /> On time</p>
           <p data-a="after" className="col-start-1 row-start-1 flex items-center gap-2.5"><span className="size-3 rounded-full bg-error" aria-hidden /> Cancelled</p>
         </div>
-        <p className="mt-3 text-h3 text-navy">SG-402, Lagos to Abuja</p>
+        <p className="mt-3 text-h3 text-navy">SG-402, New York to London</p>
         <p data-a="then" className="mt-2 text-caption text-muted">Passengers are being told now</p>
       </div>
     ),
@@ -41,7 +41,7 @@ const moments: Moment[] = [
       <div className={`${card} bg-blue-90`}>
         <p className="flex items-center gap-2.5 text-label text-blue-20"><MessageSquareText aria-hidden className="size-5" />SMS from your airline</p>
         <p className="mt-3 text-body text-white">
-          {"Flight SG-402 to Abuja is cancelled. Choose what happens next.".split(" ").map((w, i) => <span key={i} data-a="word">{w} </span>)}
+          {"Flight SG-402 to London is cancelled. Choose what happens next.".split(" ").map((w, i) => <span key={i} data-a="word">{w} </span>)}
         </p>
       </div>
     ),
@@ -84,7 +84,7 @@ const moments: Moment[] = [
           <span className="text-caption text-muted">REQ-10001</span>
         </p>
         <p className="mt-3 text-h2 text-navy">
-          <span className="font-sans font-bold">₦</span>534,000
+          $640
         </p>
         {/* A picture of the staff screen, so these are not real buttons. */}
         <div className="mt-3.5 grid grid-cols-2 gap-2.5 text-center text-label" aria-hidden>
