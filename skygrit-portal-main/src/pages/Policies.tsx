@@ -193,7 +193,7 @@ function Editor({ policy, onSaved }: { policy: Policy; onSaved: (p: Policy, m: s
         <Menu label="Policy actions" trigger={<span className="block rounded p-1.5 hover:bg-field"><EllipsisVertical className="size-4" /></span>}>{(close) => <><MenuItem onClick={() => { close(); setDetails(true); }}>Edit Policy</MenuItem><MenuItem onClick={() => { close(); const status = p.status === "Active" ? "Inactive" : "Active"; put({ status }, `The ${p.name} policy is now ${status.toLowerCase()}.`); }}>{p.status === "Active" ? "Deactivate Policy" : "Activate Policy"}</MenuItem></>}</Menu>
       </div>
       <div className="px-4 py-6 sm:px-6">
-        <dl className="grid gap-6 sm:grid-cols-2"><Info label="Policy Name">{p.policyName}</Info><Info label="Status">{p.status}</Info><Info label="Client">{p.client}</Info><Info label="Priority">{priority(p.client)}</Info><Info label="Cabin Type">{p.cabin}</Info><Info label="Description">{p.description}</Info></dl>
+        <dl className="grid gap-6 sm:grid-cols-2"><Info label="Policy ID">{p.id}</Info><Info label="Policy Name">{p.policyName}</Info><Info label="Status">{p.status}</Info><Info label="Client">{p.client}</Info><Info label="Priority">{priority(p.client)}</Info><Info label="Cabin Type">{p.cabin}</Info><Info label="Description">{p.description}</Info></dl>
         <div className="mt-8 mb-5"><Tabs small items={VIEWS} value={view} onChange={setView} /></div>
         {view === "Policy Matrix" && <Matrix {...props} editing={editing} setEditing={setEditing} />}
         {view === "Refund" && <Refund {...props} />}
@@ -227,14 +227,15 @@ export default function Policies() {
   const onRoute = data.filter((p) => p.route === route);
   const policy = asked ?? onRoute[0];
   const q = search.trim().toLowerCase();
-  const list = onRoute.filter((p) => `${p.name} ${p.policyName}`.toLowerCase().includes(q));
+  /* A search looks through every flight type, so a policy ID from a request is always found. */
+  const list = (q ? data : onRoute).filter((p) => `${p.id} ${p.name} ${p.policyName}`.toLowerCase().includes(q));
   const open = (path: string) => navigate(path, { state: { keepScroll: true } });
   return (
     <>
       <PageHeader title="Policy Management" sub="Manage system rules and configurations"><ButtonLink to="/policies/new" look="primary"><Plus className="size-4" aria-hidden />New Policy</ButtonLink></PageHeader>
       <div className="grid items-start gap-6 xl:grid-cols-[300px_1fr] 2xl:grid-cols-[440px_1fr]">
-        <Card className="overflow-hidden"><div className="p-4"><SearchBox placeholder="Search policies" value={search} onChange={setSearch} className="sm:w-full!" /></div>
-          <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy?.id} onClick={() => open(`/policies/${p.id}`)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy?.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="min-w-0 text-base font-medium break-words">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-1.5 block text-xs text-muted">{isGeneral(p.client) ? "General client" : `Specific client: ${p.client}`}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">{q ? "No policies match your search." : `No ${route.toLowerCase()} policies yet.`}</li>}</ul>
+        <Card className="overflow-hidden"><div className="p-4"><SearchBox placeholder="Search by policy ID or name" value={search} onChange={setSearch} className="sm:w-full!" /></div>
+          <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy?.id} onClick={() => open(`/policies/${p.id}`)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy?.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="min-w-0 text-base font-medium break-words">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-1.5 block text-xs text-muted">{isGeneral(p.client) ? "General client" : `Specific client: ${p.client}`}</span><span className="mt-1.5 block text-xs break-all text-muted">Policy ID: {p.id}{q && `, ${p.route}`}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">{q ? "No policies match your search." : `No ${route.toLowerCase()} policies yet.`}</li>}</ul>
         </Card>
         <div className="min-w-0 space-y-6">
           <div role="group" aria-label="Flight type" className="flex w-fit max-w-full flex-wrap rounded-full bg-[#edf2fa]">{ROUTES.map((r) => <button key={r} type="button" aria-pressed={r === route} onClick={() => open(r === ROUTES[0] ? "/policies" : `/policies/${slug(`${r} Flight`)}`)} className={`h-11 rounded-full px-6 font-medium ${r === route ? "bg-brand text-white" : "hover:text-brand"}`}>{r} Flight</button>)}</div>

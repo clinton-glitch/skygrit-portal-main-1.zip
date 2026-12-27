@@ -3,7 +3,7 @@ import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { startingCabinRates } from "../lib/cabins";
 import { generalName, policyName, startingOptions } from "../lib/clientRules";
-import type { Activity, AirlineSettings, AuditEntry, Channel, Client, Delivery, Field, ListItem, MySettings, Passenger, Policy, RequestDetail, RequestRow, Role, Section, Setting, Status, SupportRequest, Template, Trigger, Unit, User } from "../types";
+import type { Activity, AirlineSettings, AuditEntry, Channel, Client, Delivery, Field, ListItem, MySettings, Passenger, Policy, RequestDetail, Role, Section, Setting, Status, SupportRequest, Template, Trigger, Unit, User } from "../types";
 
 export const currentStaff = { name: "Arike Motunde", first: "Arike", initials: "AM", role: "Admin Officer" };
 
@@ -44,7 +44,7 @@ function fare(total: number) {
   return { base, taxes: total >= 16000 ? 10000 : 0, fuel: total >= 16000 ? 5000 : 0, service: total >= 16000 ? 1000 : total, ancillary: 0, total };
 }
 
-function detailSections(r: RequestRow): Section[] {
+function detailSections(r: RequestDetail): Section[] {
   const info = passengerInfo(r.customer, r.email, r.phone);
   switch (r.type) {
     case "Accommodation": return [info,
@@ -157,7 +157,7 @@ function detailSections(r: RequestRow): Section[] {
         Reason|No Show
         Route|Domestic
         Ticket Type|Individual
-        Ticket Sales (Booking Source)|Direct from airline`) }];
+        Ticket Sales (Booking Source)|${!r.client ? "-" : r.client.type === "Indirect Sales" ? "Travel agent" : "Direct from airline"}`) }];
   }
 }
 
@@ -182,7 +182,11 @@ function seedRequests() {
   const out: RequestDetail[] = [];
   const add = (n: number, row: (typeof ROWS)[0], type: string, status: Status) => {
     const [date, customer, email, amount, unit] = row;
-    const r: RequestDetail = { id: `REQ-${n}`, date, customer, type, email, phone: `+234 80${(n % 9) + 1} 234 56${String(n % 100).padStart(2, "0")}`, amount, unit, status,
+    /* Sample links. The server sends the client on the booking and the policy it used. */
+    const named = (name: string) => { const c = clients.find((x) => x.name === name); return c ? { id: c.id, name: c.name, type: c.type } : null; };
+    const client = n % 10 === 0 ? null : type === "Reprotection" ? named(COMPANIES) : unit === "Commercial" ? named([EVERYONE, "Shell", "Wakanow"][n % 3]) : named(unit === "Others" ? "June Infra" : "Chevron");
+    const used = policies.find((p) => p.id === (type === "Reprotection" ? "POL-2" : client?.name === "Shell" ? "POL-5" : "POL-1"));
+    const r: RequestDetail = { client, policy: used ? { id: used.id, name: used.name } : null, id: `REQ-${n}`, date, customer, type, email, phone: `+234 80${(n % 9) + 1} 234 56${String(n % 100).padStart(2, "0")}`, amount, unit, status,
       refundId: ["Cancellation", "Refund"].includes(type) ? `REQ-${n}` : null, refundValue: ["Approved", "In Progress"].includes(status) ? amount : null, history: seedHistory(), messages: [], documents: [], verification: null, sections: [] };
     if (status !== "Pending") r.history.push({ title: `Moved to ${status}`, by: "System", at: "November 15, 2023 at 09:15 AM" });
     r.sections = detailSections(r);

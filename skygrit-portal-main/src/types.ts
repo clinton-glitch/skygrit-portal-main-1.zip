@@ -7,6 +7,10 @@ export interface RequestRow {
   status: Status; /* The same as the request ID. Only refunds have one. */ refundId: string | null; refundValue: number | null;
 }
 export interface RequestDetail extends RequestRow {
+  /* The client the passenger booked under (an agent, a company or a general client). Null when the airline's data doesn't say. */
+  client: { id: string; name: string; type: string } | null;
+  /* The policy that worked out this request. */
+  policy: { id: string; name: string } | null;
   sections: Section[];
   fare?: { base: number; taxes: number; fuel: number; service: number; ancillary: number; total: number };
   history: { title: string; by: string; at: string; result?: string; note?: string }[];
