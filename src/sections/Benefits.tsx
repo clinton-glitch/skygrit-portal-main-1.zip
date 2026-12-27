@@ -146,7 +146,7 @@ export default function Benefits() {
           <Tile
             icon={ShieldCheck}
             title="Every action is on record"
-            text="Encrypted data, role-based access and a full audit trail, ready for NCAA reporting."
+            text="Encrypted data, role-based access and a full audit trail, ready for regulatory reporting."
             className="bg-teal text-white lg:col-span-7"
             textClass="text-h3 max-lg:text-[1.5rem]"
           >
