@@ -1,42 +1,92 @@
 import { useState } from "react";
-import { Handshake, Info, Plus, Server, TrendingUp, UserRound } from "lucide-react";
+import { ChevronDown, ChevronRight, Handshake, Info, MessageCircle, Server, TrendingUp, UserRound } from "lucide-react";
 import FaqAnswer from "../components/FaqAnswer";
 import { faqGroups } from "../data/faq";
 
 const icons = [Info, UserRound, TrendingUp, Server, Handshake];
 
+/* One topic, one short list, one answer at a time. On wide screens the answer sits beside the list; on phones it opens under its question. */
 export default function Faq({ onAsk }: { onAsk: () => void }) {
   const [group, setGroup] = useState(0);
+  const [item, setItem] = useState(0);
+  const { items } = faqGroups[group];
+  const chosen = items[item];
+
   return (
-    <section id="faq" className="section-y bg-mist">
-      <div className="wrap grid gap-10 lg:grid-cols-[minmax(280px,5fr)_8fr] lg:gap-20">
-        <div>
-          <h2 className="text-h1 text-navy">Questions airlines ask us</h2>
-          <p className="mt-5 max-w-[440px] text-lead text-muted">
-            Pick a topic, or{" "}
-            <button type="button" onClick={onAsk} className="cursor-pointer font-bold text-blue underline underline-offset-4 hover:text-blue-60">ask the Skygrit assistant</button>.
-          </p>
-          <div role="group" aria-label="Topics" className="mt-8 flex flex-col items-start gap-1 lg:mt-10">
-            {faqGroups.map((g, i) => { const Icon = icons[i]; return (
-              <button key={g.title} type="button" aria-pressed={i === group} onClick={() => setGroup(i)} className={`flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 text-left text-label transition-colors duration-200 ${i === group ? "bg-blue text-white" : "text-navy hover:bg-blue-10"}`}>
+    <section id="faq" className="section-y overflow-x-clip bg-mist">
+      <div className="wrap">
+        <h2 className="text-center text-h1 text-navy">Questions airlines ask us</h2>
+
+        <div role="group" aria-label="Topics" className="pill-row relative -mx-5 mt-8 flex gap-2 overflow-x-auto px-5 py-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0 lg:mt-10 lg:gap-3">
+          {faqGroups.map((g, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={g.title}
+                type="button"
+                aria-pressed={i === group}
+                onClick={(e) => {
+                  setGroup(i);
+                  setItem(0);
+                  const pill = e.currentTarget, row = pill.parentElement!;
+                  row.scrollTo({ left: pill.offsetLeft - (row.clientWidth - pill.clientWidth) / 2, behavior: "smooth" });
+                }}
+                className={`flex min-h-12 shrink-0 cursor-pointer items-center gap-2.5 rounded-full px-5 text-label transition-colors duration-200 ${i === group ? "bg-blue text-white" : "bg-white text-navy hover:bg-blue-10"}`}
+              >
                 <Icon aria-hidden className="size-5 shrink-0" />
-                {g.title}
+                {g.short}
               </button>
-            ); })}
-          </div>
+            );
+          })}
         </div>
-        <div key={group} className="border-t border-blue-20">
-          {faqGroups[group].items.map((f, i) => (
-            <details key={f.q} open={i === 0} className="group border-b border-blue-20">
-              <summary className="flex cursor-pointer list-none items-start justify-between gap-6 py-6 text-h3 text-navy [&::-webkit-details-marker]:hidden">
-                {f.q}
-                <Plus aria-hidden className="mt-0.5 size-6 shrink-0 text-blue transition-transform duration-200 group-open:rotate-45" />
-              </summary>
-              <div className="max-w-[72ch] pb-7 text-body text-muted"><FaqAnswer faq={f} /></div>
-            </details>
-          ))}
+
+        <div className="mx-auto mt-8 grid max-w-[1240px] gap-6 lg:mt-12 lg:grid-cols-[5fr_7fr] lg:gap-8">
+          <ul key={group} className="answer-in flex flex-col gap-2">
+            {items.map((f, i) => {
+              const open = i === item;
+              return (
+                <li key={f.q} className={`rounded-2xl transition-colors duration-200 ${open ? "bg-white shadow-card" : "max-lg:bg-white"}`}>
+                  <h3>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setItem(i)}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left text-[1.0625rem] font-bold leading-snug transition-colors duration-200 lg:px-6 ${open ? "text-blue" : "text-navy hover:bg-blue-10"}`}
+                    >
+                      {f.q}
+                      <ChevronRight aria-hidden className={`size-5 shrink-0 max-lg:hidden ${open ? "" : "text-blue-30"}`} />
+                      <ChevronDown aria-hidden className={`size-5 shrink-0 transition-transform duration-200 lg:hidden ${open ? "rotate-180" : "text-blue-40"}`} />
+                    </button>
+                  </h3>
+                  {open && <div className="answer-in px-5 pb-6 text-body text-muted lg:hidden"><FaqAnswer faq={f} /></div>}
+                </li>
+              );
+            })}
+          </ul>
+
+          <div aria-live="polite" className="relative isolate flex min-h-[420px] flex-col justify-between gap-10 overflow-hidden rounded-[20px] bg-navy p-11 text-white max-lg:hidden xl:p-14">
+            {/* The upper half of the Skygrit mark. */}
+            <svg aria-hidden viewBox="0 0 316 272" className="absolute -bottom-16 -right-14 -z-10 w-[340px]">
+              <path fill="var(--color-blue-80)" d="M.07 39.35 51.89 269.99c.47 2.1 3.08 2.83 4.59 1.29L315.45 4.64c2.29-2.36-.81-6.01-3.49-4.11C251.78 43.27 113.41 122 4.35 36.61 2.36 35.06-.48 36.88.07 39.35Z" />
+            </svg>
+            <div key={chosen.q} className="answer-in">
+              <p className="text-h2">{chosen.q}</p>
+              <div className="mt-6 max-w-[60ch] text-lead text-blue-10"><FaqAnswer faq={chosen} /></div>
+            </div>
+            <Ask onAsk={onAsk} className="bg-white text-navy hover:bg-blue-10" />
+          </div>
+          <Ask onAsk={onAsk} className="mx-auto bg-blue text-white hover:bg-blue-60 lg:hidden" />
         </div>
       </div>
     </section>
+  );
+}
+
+function Ask({ onAsk, className }: { onAsk: () => void; className: string }) {
+  return (
+    <button type="button" onClick={onAsk} className={`flex min-h-13 w-fit cursor-pointer items-center gap-2.5 rounded-lg px-6 text-label transition-colors duration-200 ${className}`}>
+      <MessageCircle aria-hidden className="size-5" />
+      Ask something else
+    </button>
   );
 }

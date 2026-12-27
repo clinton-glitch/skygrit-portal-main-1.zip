@@ -2,9 +2,10 @@
    so change an answer here and it changes in both places. */
 export type Faq = { q: string; a: string[]; list?: string[]; after?: string };
 
-export const faqGroups: { title: string; items: Faq[] }[] = [
+export const faqGroups: { title: string; short: string; items: Faq[] }[] = [
   {
     "title": "About Skygrit",
+    "short": "About Skygrit",
     "items": [
       {
         "q": "What is Skygrit?",
@@ -51,6 +52,7 @@ export const faqGroups: { title: string; items: Faq[] }[] = [
   },
   {
     "title": "Passenger Experience",
+    "short": "Passengers",
     "items": [
       {
         "q": "How does Skygrit help passengers during a disruption?",
@@ -92,6 +94,7 @@ export const faqGroups: { title: string; items: Faq[] }[] = [
   },
   {
     "title": "Airline Operations and Revenue Protection",
+    "short": "Operations and revenue",
     "items": [
       {
         "q": "How does Skygrit help airline customer support teams?",
@@ -139,6 +142,7 @@ export const faqGroups: { title: string; items: Faq[] }[] = [
   },
   {
     "title": "Technology, Integration and Security",
+    "short": "Technology and security",
     "items": [
       {
         "q": "Does Skygrit integrate with existing airline systems?",
@@ -174,6 +178,7 @@ export const faqGroups: { title: string; items: Faq[] }[] = [
   },
   {
     "title": "Partnership and Deployment",
+    "short": "Getting started",
     "items": [
       {
         "q": "How can an airline get started with Skygrit?",
