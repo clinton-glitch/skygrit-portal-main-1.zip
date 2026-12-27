@@ -23,7 +23,6 @@ import Audit from './pages/Audit'
 import Help from './pages/Help'
 import Manual from './pages/Manual'
 import Settings from './pages/Settings'
-import Passengers from './pages/Passengers'
 import { ForgotPassword, SetPassword } from './pages/PasswordLinks'
 import { CLIENT_TABS, HELP_TABS, REQUEST_TABS, SETTINGS_TABS, slug } from './lib/tabs'
 
@@ -41,7 +40,6 @@ function App() {
         <Route path="/auth/set-password" element={<SetPassword invite />} />
         <Route path="/auth/reset-password" element={<SetPassword invite={false} />} />
         <Route element={<Layout />}>
-          <Route path="/passengers" element={<Passengers />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/requests" element={<Requests />} />
           {REQUEST_TABS.slice(1).map((t) => <Route key={t} path={`/requests/${slug(t)}`} element={<Requests />} />)}
