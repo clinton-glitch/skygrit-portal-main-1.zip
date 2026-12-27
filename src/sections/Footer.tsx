@@ -36,7 +36,7 @@ export default function Footer() {
           <div>
             <img src={logo} alt="Skygrit" width={161} height={61} loading="lazy" />
             <p className="mt-4 text-body text-blue-10">
-              Post-booking management for airlines, by June.
+              Global post-booking infrastructure for airlines, by June.
             </p>
             <p className="mt-4 text-caption text-blue-20">
               <a href={site.demoUrl} className="flex w-fit items-center gap-2.5 py-1.5 hover:text-white"><Mail aria-hidden className="size-5" />{site.partnerships}</a>

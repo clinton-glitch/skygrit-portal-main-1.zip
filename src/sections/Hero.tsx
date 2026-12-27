@@ -44,13 +44,15 @@ export default function Hero({ onAsk }: { onAsk: () => void }) {
       <Header />
 
       <div className="wrap relative z-10 flex flex-col items-center pt-34 text-center lg:pt-[9.35rem]">
-        <h1 className="text-display text-white">
-          <span className="hero-line block">Flight cancelled. </span>
-          <span className="hero-line block">Passenger looked after.</span>
+        <h1 className="text-balance font-heading text-[clamp(1.875rem,4.15vw,4.5rem)] font-bold leading-[1.1] tracking-[-0.02em] text-white">
+          <span className="hero-line block">Airline infrastructure for revenue protection, </span>
+          <span className="hero-line block">operational recovery and passenger continuity</span>
         </h1>
-        <p className="mt-6 max-w-[700px] text-lead text-blue-10 lg:mt-7">
-          Skygrit gives airlines in Nigeria and across Africa one place to
-          handle cancellations, rebooking, refunds and passenger alerts.
+        <p className="mt-6 max-w-[760px] text-balance text-lead text-blue-10 lg:mt-7">
+          Skygrit is a global infrastructure platform for airlines. It works
+          across everything that happens after booking, to cut lost revenue,
+          operational waste, support pressure and passenger churn when flights
+          are disrupted.
         </p>
         <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-4 lg:mt-7">
           <ButtonLink href={site.demoUrl}><CalendarDays aria-hidden className="size-5" />Request a demo</ButtonLink>
