@@ -36,11 +36,12 @@ export interface Channel {
   retries: string; interval: string; failover: string; rate: string; timeout: string; trackOpens: boolean; trackClicks: boolean; webhook: string; events: string[];
 }
 export interface Policy {
-  id: string; name: string; status: "Active" | "Inactive"; summary: string; updated: string; policyName: string; description: string; cabin: string; client: string; classes: string[];
+  id: string; name: string; status: "Active" | "Inactive"; summary: string; updated: string; policyName: string; description: string; route: string; cabin: string; client: string; classes: string[];
   matrix: { category: string; rows: { label: string; values: boolean[] }[] }[];
   refund: Record<string, { label: string; values: string[] }[]>;
   reprotection: { partner: string; values: string[]; status: string }[];
   compensation: { rows: { label: string; values: string[] }[]; applies: Record<string, boolean>; excluded: Record<string, boolean>; requirements: Record<string, boolean> };
+  care: { label: string; after: string; values: boolean[] }[];
 }
 export interface Activity { kind: "cancel" | "policy"; title: string; text: string; at: string }
 export interface AuditEntry { user: string; activity: string; description: string; kind: "user" | "policy"; at: string }

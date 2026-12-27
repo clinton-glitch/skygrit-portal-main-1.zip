@@ -2,12 +2,13 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronDown, Filter, RefreshCw } from "lucide-react";
 import { requestColumns } from "../lib/requestColumns";
+import { TYPE_COLUMNS } from "../lib/requestTypeColumns";
 import { useToast } from "../components/toast";
 import { Button, Card, Check, Chip, DateRange, Loading, Menu, MenuItem, PageHeader, Pager, SearchBox, StatusDot, Table, Tabs, boxTrigger } from "../components/ui";
 import { REQUEST_TABS, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { downloadCsv, inRange, naira } from "../lib/format";
-import type { RequestRow } from "../types";
+import type { RequestDetail } from "../types";
 
 const STATUSES = ["Pending", "Review", "In Progress", "Approved", "Declined", "Cancelled"];
 const UNITS = ["Commercial", "Non-Commercial", "Others"];
@@ -20,7 +21,7 @@ export default function Requests() {
   const [range, setRange] = useState({ from: "", to: "" });
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
-  const { data, error, loading, reload } = useData<RequestRow[]>("/requests");
+  const { data, error, loading, reload } = useData<RequestDetail[]>("/requests");
 
   const [tab, setTab] = useTab(REQUEST_TABS, "/requests");
   const statuses = params.getAll("status");
@@ -35,7 +36,9 @@ export default function Requests() {
   const at = Math.min(page, Math.max(0, Math.ceil(rows.length / size) - 1));
   const filters = [...statuses, ...units];
 
-  const csv = () => downloadCsv("skygrit-requests", ["Request ID", "Date", "Customer Name", "Type", "Email", "Phone", "Amount (NGN)", "Refund ID", "Refund Value (NGN)", "Business Unit", "Status"], rows.map((r) => [r.id, r.date, r.customer, r.type, r.email, r.phone, r.amount, r.refundId ?? "", r.refundValue ?? "", r.unit, r.status]));
+  const own = TYPE_COLUMNS[tab];
+
+  const csv = () => own ? downloadCsv(`skygrit-${tab.toLowerCase()}-requests`, ["Request ID", "Date", "Customer Name", "Email", "Phone", ...own.map(([head]) => head), "Business Unit", "Status"], rows.map((r) => [r.id, r.date, r.customer, r.email, r.phone, ...own.map(([, value]) => value(r)), r.unit, r.status])) : downloadCsv("skygrit-requests", ["Request ID", "Date", "Customer Name", "Type", "Email", "Phone", "Amount (NGN)", "Refund ID", "Refund Value (NGN)", "Business Unit", "Status"], rows.map((r) => [r.id, r.date, r.customer, r.type, r.email, r.phone, r.amount, r.refundId ?? "", r.refundValue ?? "", r.unit, r.status]));
 
   return (
     <>
@@ -51,9 +54,9 @@ export default function Requests() {
           <Menu label="Download" trigger={<span className={boxTrigger}>Download<ChevronDown className="size-4" aria-hidden /></span>}>{(close) => <><MenuItem onClick={() => { close(); csv(); }}>CSV (Excel)</MenuItem><MenuItem onClick={() => { close(); setTimeout(() => window.print()); }}>Print or save as PDF</MenuItem></>}</Menu>
         </div>
         {filters.length > 0 && <div className="no-print flex flex-wrap items-center gap-2 px-6 pb-3">{filters.map((f) => <span key={f} className="rounded-md bg-field px-3 py-1.5 text-xs font-medium">{f}</span>)}<Button size="sm" look="redOutline" onClick={() => { setUnits([]); setStatuses([]); }}>Clear filter</Button></div>}
-        <Table dense rows={rows.slice(at * size, (at + 1) * size)} rowKey={(r) => r.id} empty="No requests match your search." columns={[...requestColumns,
-          { head: "Refund ID", className: "hidden 2xl:table-cell", cell: (r) => r.refundId ?? "-" }, { head: "Refund Value", className: "hidden 2xl:table-cell", cell: (r) => (r.refundValue ? naira(r.refundValue) : "-") },
-          { head: "Business Unit", cell: (r) => <Chip>{r.unit}</Chip> }, { head: "Status", cell: (r) => <StatusDot status={r.status} /> },
+        <Table dense rows={rows.slice(at * size, (at + 1) * size)} rowKey={(r) => r.id} empty="No requests match your search." columns={[...(own ? [requestColumns[0], { head: "Date", cell: (r: RequestDetail) => r.date.slice(0, 10) }, requestColumns[2], ...own.map(([head, cell]) => ({ head, cell }))] : [...requestColumns,
+          { head: "Refund ID", className: "hidden 2xl:table-cell", cell: (r: RequestDetail) => r.refundId ?? "-" }, { head: "Refund Value", className: "hidden 2xl:table-cell", cell: (r: RequestDetail) => (r.refundValue ? naira(r.refundValue) : "-") }]),
+          { head: "Business Unit", className: own ? "hidden 2xl:table-cell" : undefined, cell: (r) => <Chip>{r.unit}</Chip> }, { head: "Status", cell: (r) => <StatusDot status={r.status} /> },
           { head: <span className="sr-only">Action</span>, className: "text-right", cell: (r) => <Link to={`/requests/${r.id}`} className="font-medium text-brand hover:underline">View Details</Link> }]} />
         <Pager page={at} size={size} total={rows.length} onPage={setPage} onSize={setSize} />
       </Card>

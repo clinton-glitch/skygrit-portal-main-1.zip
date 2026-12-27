@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useToast } from "../components/toast";
 import { BackLink, Button, Card, FormError, Loading, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
+import { RESOLUTIONS } from "../lib/clientRules";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
 import type { Client } from "../types";
@@ -25,7 +26,8 @@ function Editor({ client }: { client: Client }) {
       <Card className="max-w-[1238px] p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-lg font-semibold">Resolution Options</h2><p className="mt-1 text-[13px] text-muted">Select the resolution options available for this client type</p></div><Button look="primary" size="lg" busy={busy} onClick={() => save(async () => { await api.put(`/clients/${client.id}`, { workflow: w }); toast("Configuration saved."); })}>Save Configuration</Button></div>
         <FormError>{error}</FormError>
-        <div className="mt-5 grid gap-4 border-b border-line pb-8 sm:grid-cols-3 xl:grid-cols-5">{["Refund", "Rebooking", "Reprotection", "Compensation", "Accommodation"].map((o) => <Pick key={o} type="checkbox" name="options" title={o} on={w.options.includes(o)} onChange={() => flip(o)} />)}</div>
+        <div className="mt-5 grid gap-4 border-b border-line pb-8 sm:grid-cols-3 xl:grid-cols-5">{RESOLUTIONS.map((o) => <Pick key={o} type="checkbox" name="options" title={o} on={w.options.includes(o)} onChange={() => flip(o)} />)}</div>
+        {!w.options.includes("Refund") ? <p className="mt-8 rounded-lg bg-field px-5 py-4 text-ink-2">Refund is off for this client, so there is no refund workflow to set up. Tick Refund above to configure it.</p> : <>
         <fieldset className="mt-8"><legend className="text-lg font-semibold">Refund Workflow</legend><p className="mt-1 text-[13px] text-muted">Configure the refund workflow process for this client</p>
           <div className="mt-5 grid gap-4 lg:grid-cols-2">
             <div className="relative [&>label]:h-full"><Pick type="radio" name="mode" title="Semi-Automated Flow" on={w.mode === "semi"} onChange={() => setW({ ...w, mode: "semi" })}>{START} → <strong className="font-semibold">Airline Internal Approval(s)</strong> → Payment Processing → Approved</Pick>{w.mode === "semi" && <Link to="/clients/approvals" state={{ back: `/clients/${client.id}/workflow` }} className="absolute top-3 right-3 rounded-md border border-brand/40 bg-white px-2.5 py-1 text-xs font-medium text-brand hover:bg-brand-soft">Configure Approvals</Link>}</div>
@@ -37,6 +39,7 @@ function Editor({ client }: { client: Client }) {
         <fieldset className="mt-7"><legend className="text-base font-semibold">Refund Retry Method</legend><p className="mt-1 mb-4 text-[13px] text-muted">Retry payment request beyond the airline's configured refund timeline</p>
           <div className="grid gap-4 sm:grid-cols-3">{([["manual", "Manual Retry", "By airline staff"], ["automated", "Automated Retry", "System-triggered"], ["both", "Both Methods", "Manual + Automated"]] as const).map(([v, t, d]) => <label key={v} className={box(w.retry === v, "py-4 text-center has-focus-visible:outline-2 has-focus-visible:outline-brand")}><input type="radio" name="retry" className="sr-only" checked={w.retry === v} onChange={() => setW({ ...w, retry: v })} /><span className="font-medium">{t}</span><span className="mt-1 block text-xs text-ink-2">{d}</span></label>)}</div>
         </fieldset>
+        </>}
       </Card>
     </>
   );

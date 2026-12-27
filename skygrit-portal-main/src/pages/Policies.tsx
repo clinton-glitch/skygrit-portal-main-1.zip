@@ -1,20 +1,24 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, EllipsisVertical, Info as InfoIcon, Pencil, Plus } from "lucide-react";
 import { useToast } from "../components/toast";
 import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Input, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
+import { CARE_TYPES } from "../data/careRules";
 import { api } from "../lib/api";
+import { ROUTES, isGeneral, policyName } from "../lib/clientRules";
 import { downloadCsv } from "../lib/format";
 import { slug, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
-import type { Policy } from "../types";
+import type { Client, Policy } from "../types";
 
 const VIEWS = ["Policy Matrix", "Refund", "Reprotection", "Compensation", "Accommodation"];
-const REGIONS = ["Domestic Flight", "International Flight", "Regional Flight"];
+const TIMELINES = ["Instant", "Hourly", "Next day", "3 days", "7 days", "14 days", "30 days"];
 const box = "h-9 w-full min-w-20 rounded-md border border-[#d9dde1] bg-white px-2.5 focus:border-brand focus:outline-none";
+const Rule = ({ children }: { children: ReactNode }) => <p className="flex gap-2.5 rounded-lg bg-brand-soft px-4 py-3 text-[13px] leading-5 text-ink-2"><InfoIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden /><span>{children}</span></p>;
+const priority = (client: string) => (isGeneral(client) ? "Lower (general client)" : "Higher (specific client)");
 const swap = <T,>(list: T[], i: number, v: T) => list.map((x, j) => (j === i ? v : x));
 
 const Grid = ({ head, children }: { head: ReactNode[]; children: ReactNode }) => (
@@ -84,7 +88,8 @@ function Refund({ p, set }: { p: Policy; set: (p: Policy) => void }) {
   const put = (i: number, j: number, v: string) => set({ ...p, refund: { ...p.refund, [reason]: swap(rows, i, { ...rows[i], values: swap(rows[i].values, j, v) }) } });
   return (
     <div className="rounded-xl border border-line bg-[#fafbfc]"><h3 className="px-5 pt-4 text-xl font-medium">Refund Policy</h3><Tabs small items={Object.keys(p.refund)} value={reason} onChange={setReason} />
-      <div className="m-4 rounded-lg bg-white"><Grid head={["Sub-Categories", ...p.classes]}>{rows.map((r, i) => <tr key={r.label}><td className="min-w-48 font-medium">{r.label}</td>{r.values.map((v, j) => <td key={j}>{r.label === "Refund Timeline" ? <PlainSelect aria-label={`${r.label}, ${p.classes[j]}`} className="h-9! min-w-24 px-2.5! pr-8!" options={[...new Set(["3 days", "7 days", "14 days", "30 days", v])]} value={v} onChange={(e) => put(i, j, e.target.value)} /> : <input aria-label={`${r.label}, ${p.classes[j]}`} className={box} value={v} onChange={(e) => put(i, j, e.target.value)} />}</td>)}</tr>)}</Grid></div>
+      {reason === "Flight Cancellation by Airline" && <div className="mx-4 mt-4"><Rule>There is no eligibility check for this reason. The system only confirms that the airline cancelled the flight.</Rule></div>}
+      <div className="m-4 rounded-lg bg-white"><Grid head={["Sub-Categories", ...p.classes]}>{rows.map((r, i) => <tr key={r.label}><td className="min-w-48 font-medium">{r.label}</td>{r.values.map((v, j) => <td key={j}>{r.label === "Refund Timeline" ? <PlainSelect aria-label={`${r.label}, ${p.classes[j]}`} className="h-9! min-w-24 px-2.5! pr-8!" options={[...new Set([...TIMELINES, v])]} value={v} onChange={(e) => put(i, j, e.target.value)} /> : <input aria-label={`${r.label}, ${p.classes[j]}`} className={box} value={v} onChange={(e) => put(i, j, e.target.value)} />}</td>)}</tr>)}</Grid></div>
     </div>
   );
 }
@@ -106,8 +111,19 @@ function Compensation({ p, set }: { p: Policy; set: (p: Policy) => void }) {
   );
   return (
     <div className="rounded-xl border border-line bg-[#fafbfc] p-4 sm:p-5"><h3 className="mb-3 text-xl font-medium">Delay Compensation Matrix</h3>
+      <div className="mb-4"><Rule>{p.route === "Domestic" ? "NCAA 19.8: compensation is 25% of the fare on domestic flights. It can be reduced when the passenger is rerouted in time." : "NCAA 19.8: compensation is 30% of the fare on international flights. It can be reduced when the passenger is rerouted in time."}</Rule></div>
       <Grid head={["Sub-Categories", ...p.classes]}>{c.rows.map((r, i) => <tr key={r.label}><td className="min-w-32">{r.label}</td>{r.values.map((v, j) => <td key={j}><input aria-label={`${r.label}, ${p.classes[j]}`} className={box} value={v} onChange={(e) => set({ ...p, compensation: { ...c, rows: swap(c.rows, i, { ...r, values: swap(r.values, j, e.target.value) }) } })} /></td>)}</tr>)}</Grid>
       <div className="mt-6 grid gap-5 md:grid-cols-2">{group("Compensation Applies When", <CircleCheck className="size-5 text-[#15803d]" />, "applies")}{group("Compensation Excluded When", <CircleAlert className="size-5 text-[#d32f2f]" />, "excluded")}<div className="md:col-span-2">{group("Passenger Requirements", <InfoIcon className="size-5 text-[#2f80ed]" />, "requirements", true)}</div></div>
+    </div>
+  );
+}
+
+function Accommodation({ p, set }: { p: Policy; set: (p: Policy) => void }) {
+  const put = (i: number, patch: Partial<Policy["care"][0]>) => set({ ...p, care: swap(p.care, i, { ...p.care[i], ...patch }) });
+  return (
+    <div className="rounded-xl border border-line bg-[#fafbfc] p-4 sm:p-5"><h3 className="text-xl font-medium">Accommodation & Care</h3><p className="mt-1 mb-4 text-[13px] text-muted">What passengers get while they wait, and when it starts</p>
+      <div className="mb-4 rounded-lg border border-line bg-white"><Grid head={["Situation", "Starts After", ...CARE_TYPES]}>{p.care.map((r, i) => <tr key={r.label}><td className="min-w-44 font-medium">{r.label}</td><td><input aria-label={`${r.label}, starts after`} className={`${box} min-w-28!`} value={r.after} onChange={(e) => put(i, { after: e.target.value })} /></td>{r.values.map((v, j) => <td key={j}><input type="checkbox" aria-label={`${CARE_TYPES[j]}, ${r.label}`} checked={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.checked) })} className="size-[18px] accent-brand" /></td>)}</tr>)}</Grid></div>
+      <Rule>NCAA 19.6 and 19.10: {p.route === "Domestic" ? "the airline must also explain a delay within 30 minutes." : "care grows with the length of the delay."} Passengers with special needs come first.</Rule>
     </div>
   );
 }
@@ -127,16 +143,15 @@ function Editor({ policy, onSaved }: { policy: Policy; onSaved: (p: Policy, m: s
         <Menu label="Policy actions" trigger={<span className="block rounded p-1.5 hover:bg-field"><EllipsisVertical className="size-4" /></span>}>{(close) => <><MenuItem onClick={() => { close(); setDetails(true); }}>Edit Policy</MenuItem><MenuItem onClick={() => { close(); const status = p.status === "Active" ? "Inactive" : "Active"; put({ status }, `The ${p.name} policy is now ${status.toLowerCase()}.`); }}>{p.status === "Active" ? "Deactivate Policy" : "Activate Policy"}</MenuItem></>}</Menu>
       </div>
       <div className="px-4 py-6 sm:px-6">
-        <dl className="grid gap-6 sm:grid-cols-2"><Info label="Policy Name">{p.policyName}</Info><Info label="Status">{p.status}</Info><Info label="Description">{p.description}</Info></dl>
+        <dl className="grid gap-6 sm:grid-cols-2"><Info label="Policy Name">{p.policyName}</Info><Info label="Status">{p.status}</Info><Info label="Client">{p.client}</Info><Info label="Priority">{priority(p.client)}</Info><Info label="Cabin Type">{p.cabin}</Info><Info label="Description">{p.description}</Info></dl>
         <div className="mt-8 mb-5"><Tabs small items={VIEWS} value={view} onChange={setView} /></div>
         {view === "Policy Matrix" && <Matrix {...props} editing={editing} setEditing={setEditing} />}
         {view === "Refund" && <Refund {...props} />}
         {view === "Reprotection" && <Reprotection {...props} />}
         {view === "Compensation" && <Compensation {...props} />}
-        {view === "Accommodation" ? <p className="rounded-xl border border-line bg-[#fafbfc] py-24 text-center text-lg font-medium text-muted">Coming Soon</p> : <>
-          <FormError>{error}</FormError>
-          <div className="mt-5 flex justify-end gap-3"><Button disabled={!dirty && !editing} onClick={() => { set(policy); setEditing(false); }}>Cancel</Button><Button look="primary" busy={busy} disabled={!dirty} onClick={() => put(p, "Your policy changes were saved.")}>Save Changes</Button></div>
-        </>}
+        {view === "Accommodation" && <Accommodation {...props} />}
+        <FormError>{error}</FormError>
+        <div className="mt-5 flex justify-end gap-3"><Button disabled={!dirty && !editing} onClick={() => { set(policy); setEditing(false); }}>Cancel</Button><Button look="primary" busy={busy} disabled={!dirty} onClick={() => put(p, "Your policy changes were saved.")}>Save Changes</Button></div>
       </div>
       {details && <DetailsModal p={p} busy={busy} error={error} onClose={() => setDetails(false)} onSave={(body) => put(body, "Your policy changes were saved.")} />}
     </Card>
@@ -144,9 +159,8 @@ function Editor({ policy, onSaved }: { policy: Policy; onSaved: (p: Policy, m: s
 }
 
 function DetailsModal({ p, busy, error, onSave, onClose }: { p: Policy; busy: boolean; error: string; onSave: (b: Partial<Policy>) => void; onClose: () => void }) {
-  const [policyName, setName] = useState(p.policyName);
   const [description, setDescription] = useState(p.description);
-  return <Modal title="Edit Policy" onClose={onClose}><form className="space-y-5" onSubmit={(e) => { e.preventDefault(); onSave({ policyName, description, summary: description }); }}><Input label="Policy Name" required value={policyName} onChange={(e) => setName(e.target.value)} /><TextArea label="Description" required value={description} onChange={(e) => setDescription(e.target.value)} /><FormError>{error}</FormError><ModalActions onCancel={onClose}><Button type="submit" look="primary" size="lg" busy={busy}>Save Changes</Button></ModalActions></form></Modal>;
+  return <Modal title="Edit Policy" onClose={onClose}><form className="space-y-5" onSubmit={(e) => { e.preventDefault(); onSave({ description, summary: description }); }}><dl><Info label="Policy Name">{p.policyName}</Info></dl><TextArea label="Description" required value={description} onChange={(e) => setDescription(e.target.value)} /><FormError>{error}</FormError><ModalActions onCancel={onClose}><Button type="submit" look="primary" size="lg" busy={busy}>Save Changes</Button></ModalActions></form></Modal>;
 }
 
 export default function Policies() {
@@ -154,25 +168,28 @@ export default function Policies() {
   const { data, setData, error, reload } = useData<Policy[]>("/policies");
   const navigate = useNavigate();
   const { id } = useParams();
-  const region = REGIONS.find((r) => slug(r) === id) ?? REGIONS[0];
-  const from = (useLocation().state as { policy?: string } | null)?.policy;
   const [search, setSearch] = useState("");
   const [saved, setSaved] = useState(0);
   if (!data) return <Loading error={error} retry={reload} />;
-  const list = data.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const policy = data.find((p) => p.id === (region === REGIONS[0] ? id : from)) ?? data[0];
-  const open = (path: string) => navigate(path, { state: { keepScroll: true, policy: policy.id } });
+  /* The address holds a policy (/policies/POL-1) or a flight type (/policies/international-flight). */
+  const asked = data.find((p) => p.id === id);
+  const route = asked?.route ?? ROUTES.find((r) => slug(`${r} Flight`) === id) ?? ROUTES[0];
+  const onRoute = data.filter((p) => p.route === route);
+  const policy = asked ?? onRoute[0];
+  const q = search.trim().toLowerCase();
+  const list = onRoute.filter((p) => `${p.name} ${p.policyName}`.toLowerCase().includes(q));
+  const open = (path: string) => navigate(path, { state: { keepScroll: true } });
   return (
     <>
       <PageHeader title="Policy Management" sub="Manage system rules and configurations"><ButtonLink to="/policies/upgrade" className="border-transparent! text-brand!">Upgrade and Downgrade Setup</ButtonLink><ButtonLink to="/policies/new" look="primary"><Plus className="size-4" aria-hidden />New Policy</ButtonLink></PageHeader>
       <div className="grid items-start gap-6 xl:grid-cols-[300px_1fr] 2xl:grid-cols-[440px_1fr]">
         <Card className="overflow-hidden"><div className="p-4"><SearchBox placeholder="Search policies" value={search} onChange={setSearch} className="sm:w-full!" /></div>
-          <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy.id} onClick={() => open(`/policies/${p.id}`)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="text-base font-medium">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">No policies match your search.</li>}</ul>
+          <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy?.id} onClick={() => open(`/policies/${p.id}`)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy?.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="min-w-0 text-base font-medium break-words">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-1.5 block text-xs text-muted">{isGeneral(p.client) ? "General client" : `Specific client: ${p.client}`}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">{q ? "No policies match your search." : `No ${route.toLowerCase()} policies yet.`}</li>}</ul>
         </Card>
         <div className="min-w-0 space-y-6">
-          <div role="group" aria-label="Flight type" className="flex w-fit max-w-full flex-wrap rounded-full bg-[#edf2fa]">{REGIONS.map((r) => <button key={r} type="button" aria-pressed={r === region} onClick={() => open(`/policies/${r === REGIONS[0] ? policy.id : slug(r)}`)} className={`h-11 rounded-full px-6 font-medium ${r === region ? "bg-brand text-white" : "hover:text-brand"}`}>{r}</button>)}</div>
-          {region === REGIONS[0] ? <Editor key={policy.id + saved} policy={policy} onSaved={(next, m) => { setData(data.map((x) => (x.id === next.id ? next : x))); setSaved(saved + 1); toast(m); }} />
-            : <Card className="px-6 py-20 text-center"><p className="text-lg font-semibold">No {region.toLowerCase()} rules yet</p><p className="mt-1 text-muted">Only domestic rules have been designed so far.</p></Card>}
+          <div role="group" aria-label="Flight type" className="flex w-fit max-w-full flex-wrap rounded-full bg-[#edf2fa]">{ROUTES.map((r) => <button key={r} type="button" aria-pressed={r === route} onClick={() => open(r === ROUTES[0] ? "/policies" : `/policies/${slug(`${r} Flight`)}`)} className={`h-11 rounded-full px-6 font-medium ${r === route ? "bg-brand text-white" : "hover:text-brand"}`}>{r} Flight</button>)}</div>
+          {policy ? <Editor key={policy.id + saved} policy={policy} onSaved={(next, m) => { setData(data.map((x) => (x.id === next.id ? next : x))); setSaved(saved + 1); toast(m); }} />
+            : <Card className="px-6 py-20 text-center"><p className="text-lg font-semibold">No {route.toLowerCase()} policies yet</p><p className="mt-1 text-muted">Create one with New Policy and choose {route} as the route.</p></Card>}
         </div>
       </div>
     </>
@@ -182,21 +199,25 @@ export default function Policies() {
 export function NewPolicy() {
   const navigate = useNavigate();
   const toast = useToast();
-  const { data: clients } = useData<{ name: string }[]>("/clients");
+  const { data: clients } = useData<Client[]>("/clients");
+  const { data: policies } = useData<Policy[]>("/policies");
   const { busy, error, save } = useSave();
-  const [f, setF] = useState({ name: "", cabin: "", client: "", description: "" });
+  const [f, setF] = useState({ route: "", cabin: "", client: "", description: "" });
+  const names = [...new Set((clients ?? []).map((c) => c.name))].sort((a, b) => Number(isGeneral(b)) - Number(isGeneral(a)));
+  const name = f.route && f.cabin && f.client ? policyName(f.route, f.cabin, f.client) : "";
   const [file, setFile] = useState("");
   const [bad, setBad] = useState("");
   const pick = (x?: File) => { if (!x) return; if (!/\.(svg|png|jpe?g|pdf|csv)$/i.test(x.name)) return setBad("Please choose an SVG, PNG, JPG, PDF or CSV file."); setBad(""); setFile(x.name); };
-  const submit = (e: FormEvent) => { e.preventDefault(); save(async () => { await api.post("/policies", { ...f, summary: f.description, policyName: f.name }); toast(`${f.name} was created.`); navigate("/policies"); }); };
+  const submit = (e: FormEvent) => { e.preventDefault(); save(async () => { if (policies?.some((p) => p.policyName === name)) throw new Error("A policy for this route, cabin and client already exists."); const made = await api.post<Policy>("/policies", { ...f, name, summary: f.description, policyName: name }); toast(`${name} was created.`); navigate(`/policies/${made.id}`); }); };
   return (
     <>
       <PageHeader title="Policy Management" sub="Manage system rules and configurations"><ButtonLink to="/policies" className="border-transparent! text-brand!">← Back</ButtonLink></PageHeader>
       <h2 className="mb-4 text-xl font-semibold">Create New Policy</h2>
-      <div className="grid items-start gap-8 xl:grid-cols-[966px_1fr] xl:gap-[72px]">
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,966px)_minmax(260px,1fr)] 2xl:gap-[72px]">
         <Card className="p-6"><form onSubmit={submit} className="space-y-6">
-          <Input label="Policy Name" placeholder="Enter policy name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-          <div className="grid gap-5 sm:grid-cols-2"><Select label="Cabin Type" placeholder="Select" required options={["Economy", "Business Class", "First Class"]} value={f.cabin} onChange={(e) => setF({ ...f, cabin: e.target.value })} /><Select label="Client" placeholder="Select" required options={["All clients", ...new Set((clients ?? []).map((c) => c.name))]} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} /></div>
+          <div className="grid gap-5 sm:grid-cols-2"><Select label="Route" placeholder="Select" required options={ROUTES} value={f.route} onChange={(e) => setF({ ...f, route: e.target.value })} /><Select label="Cabin Type" placeholder="Select" required options={["Economy", "Business Class", "First Class"]} value={f.cabin} onChange={(e) => setF({ ...f, cabin: e.target.value })} /></div>
+          <Select label="Client" placeholder="Select" required options={names} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} hint={!f.client ? "These come from Client Management. General clients cover everyone of one kind." : isGeneral(f.client) ? "General client: lower priority. A policy for a specific client is used first." : "Specific client: higher priority. It is used before any general policy."} />
+          <div className="rounded-lg bg-brand-soft px-5 py-4" aria-live="polite"><p className="text-[13px] text-ink-2">Policy name (created for you)</p><p className="mt-1 font-semibold break-words">{name || <span className="font-normal text-muted">Choose a route, cabin type and client</span>}</p></div>
           <TextArea label="Description" placeholder="Enter policy description" rows={6} required value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
           <FormError>{error}</FormError>
           <div className="flex gap-3"><ButtonLink to="/policies">Cancel</ButtonLink><Button type="submit" look="primary" busy={busy}>Create Policy</Button></div>

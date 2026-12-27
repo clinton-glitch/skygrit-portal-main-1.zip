@@ -43,13 +43,39 @@ function Section({ kind, setup }: { kind: "Upgrade" | "Downgrade"; setup: Setup 
   );
 }
 
+/* The two shares always add up to 100%, so staff only set one of them. */
+function Sharing({ setup }: { setup: Setup }) {
+  const toast = useToast();
+  const { busy, error, save } = useSave();
+  const [saved, setSaved] = useState(setup.rows);
+  const [rows, setRows] = useState(setup.rows);
+  const num = (v: string) => (v.trim() ? Number(v.replace("%", "")) : NaN);
+  const good = (n: number) => n >= 0 && n <= 100;
+  const submit = () => save(async () => {
+    if (!rows.every((r) => good(num(r[1])))) throw new Error("Each share must be between 0% and 100%.");
+    const clean = rows.map(([cabin, mc, oc]) => [cabin, `${num(mc)}%`, oc]);
+    await api.put(`/settings/${setup.id}`, { rows: clean });
+    setRows(clean); setSaved(clean); toast("Fare sharing saved.");
+  });
+  return (
+    <Card className="bg-[#fafbfc] p-6"><h2 className="text-base font-semibold">Same Cabin Fare Sharing</h2><p className="mt-1 text-[13px] text-muted">How the base fare is split when a passenger moves to a partner airline in the same cabin</p>
+      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead><tr className="border-b border-line">{["Cabin", "Marketing Carrier (MC)", "Operating Carrier (OC)"].map((h) => <th key={h} className="w-1/4 py-3 pr-5 font-medium text-ink-2">{h}</th>)}<th aria-hidden /></tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={r[0]} className="border-b border-line/70"><td className="py-2.5 pr-5">{r[0]}</td>
+          <td className="py-2.5 pr-5"><input aria-label={`Marketing carrier share, ${r[0]}`} value={r[1]} onChange={(e) => { const n = num(e.target.value); setRows(rows.map((x, k) => (k === i ? [x[0], e.target.value, good(n) ? `${Number((100 - n).toFixed(2))}%` : "-"] : x))); }} className="h-10 w-full max-w-44 rounded-lg border border-[#d9dde1] bg-white px-3 focus:border-brand focus:outline-none" /></td>
+          <td className="py-2.5 pr-5 font-medium">{r[2]}</td><td /></tr>)}</tbody></table></div>
+      <FormError>{error}</FormError>
+      <div className="mt-6 flex justify-end gap-3"><Button onClick={() => setRows(saved)}>Cancel</Button><Button look="primary" busy={busy} onClick={submit}>Save Changes</Button></div>
+    </Card>
+  );
+}
+
 export default function UpgradeSetup() {
   const { data, error, reload } = useData<Setup[]>("/settings");
   const get = (id: string) => data?.find((s) => s.id === id);
   return (
     <>
       <PageHeader title="Upgrade and Downgrade Setup" sub="Passenger Fee Sharing"><BackLink to="/policies" /></PageHeader>
-      {data ? <div className="space-y-6"><Section kind="Upgrade" setup={get("upgrade")!} /><Section kind="Downgrade" setup={get("downgrade")!} /></div> : <Loading error={error} retry={reload} />}
+      {data ? <div className="space-y-6"><Sharing setup={get("sharing")!} /><Section kind="Upgrade" setup={get("upgrade")!} /><Section kind="Downgrade" setup={get("downgrade")!} /></div> : <Loading error={error} retry={reload} />}
     </>
   );
 }

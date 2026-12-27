@@ -66,7 +66,7 @@ export const api = {
       clients: { status: "Active", workflow: { options: ["Refund"], mode: "semi", involuntary: true, voluntary: true, retry: "manual" } },
       units: { status: "Active", clients: 0 },
       users: { status: "Active" },
-      policies: area === "policies" ? seedPolicy("", fields.name, "Active", fields.description, fields.name) : {},
+      policies: area === "policies" ? seedPolicy("", fields.name, "Active", fields.description, fields.route, fields.cabin, fields.client) : {},
       templates: { sent: 0, versions: [{ version: "1.0", note: "Initial version", updated: today(), by: "admin@skygrit.com", subject: fields.subject, body: fields.body }] },
       triggers: { active: true, last: "Never" },
     };

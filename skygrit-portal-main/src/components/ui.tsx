@@ -51,7 +51,7 @@ export function CardTitle({ children, action }: { children: ReactNode; action?: 
 
 export function Tabs({ items, value, onChange, small }: { items: string[]; value: string; onChange: (v: string) => void; small?: boolean }) {
   return (
-    <div role="tablist" className="no-print flex max-w-full gap-1 overflow-x-auto border-b border-line">
+    <div role="tablist" className="no-print flex max-w-full gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
       {items.map((t) => (
         <button key={t} type="button" role="tab" aria-selected={t === value} onClick={() => onChange(t)}
           className={cx("-mb-px border-b-[3px] whitespace-nowrap transition-colors", small ? "px-5 py-2.5 text-sm" : "px-4 py-3 text-[15px]", t === value ? "border-brand font-semibold text-brand" : "border-transparent text-muted hover:text-ink")}>{t}</button>
