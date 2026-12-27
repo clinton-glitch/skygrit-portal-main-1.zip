@@ -10,7 +10,7 @@ import { Button, Card, CardTitle, Chip, FormError, Input, Loading, Modal, ModalA
 
 /* The choices offered in dropdowns. Only ticket classes and cabins need a short code from staff. */
 const LISTS: { name: string; one: string; text: string; code?: string; example: string }[] = [
-  { name: "Ticket Classes", one: "Ticket Class", text: "Used on tickets, and in policies", code: "e.g. Y", example: "e.g. Yanky" },
+  { name: "Ticket Classes", one: "Ticket Class", text: "Used on tickets, in policies and in passenger uploads", code: "e.g. Y", example: "e.g. Yanky" },
   { name: "Cabin Types", one: "Cabin Type", text: "Listed from the lowest cabin to the highest", example: "e.g. Premium Economy" },
   { name: "Refund Reasons", one: "Refund Reason", text: "What passengers choose from when they ask for a refund", example: "e.g. Visa refused" },
   { name: "Notification Categories", one: "Notification Category", text: "Used to group message templates", example: "e.g. Flight updates" },
@@ -38,7 +38,7 @@ function ItemModal({ spec, item, all, onClose, onSaved }: { spec: (typeof LISTS)
     <Modal title={`${item ? "Rename" : "Add"} ${spec.one}`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-5">
         <Input label="Name" required autoFocus maxLength={60} placeholder={spec.example} value={label} onChange={(e) => setLabel(e.target.value)} />
-        {spec.code && <Input label="Code" required maxLength={32} placeholder={spec.code} disabled={!!item} value={code} onChange={(e) => setCode(e.target.value)} hint={item ? "A code can't be changed once it's in use." : "The short code printed on tickets."} />}
+        {spec.code && <Input label="Code" required maxLength={32} placeholder={spec.code} disabled={!!item} value={code} onChange={(e) => setCode(e.target.value)} hint={item ? "A code can't be changed once it's in use." : "The short code printed on tickets and used in passenger files."} />}
         <FormError>{error}</FormError>
         <ModalActions onCancel={onClose}><Button type="submit" look="primary" size="lg" busy={busy}>{item ? "Save" : "Add"}</Button></ModalActions>
       </form>

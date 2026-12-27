@@ -29,6 +29,10 @@ export interface Client {
 }
 export interface Unit { id: string; name: string; code: string; clients: number; description: string; status: "Active" | "Inactive" }
 export interface User { id: string; name: string; email: string; role: string; status: "Active" | "Inactive" }
+export interface Passenger {
+  id: string; pnr: string; ticket: string; first: string; last: string; email: string; phone: string; flight: string; from: string; to: string; departs: string;
+  disruption: string; cabin: string; ticketClass: string; status: "Active" | "Inactive"; updated: string;
+}
 export interface ListItem { id: string; list: string; label: string; code: string; active: boolean }
 export interface Role { id: string; name: string; permissions: Record<string, string[]> }
 export interface Template {
