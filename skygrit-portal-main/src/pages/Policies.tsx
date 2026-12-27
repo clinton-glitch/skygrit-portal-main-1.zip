@@ -94,13 +94,24 @@ function Refund({ p, set }: { p: Policy; set: (p: Policy) => void }) {
   );
 }
 
+/* MC is the marketing carrier that sold the ticket. OC is the operating carrier that flies the passenger. */
+const DIRECTIONS = [
+  { key: "inbound", title: "Inbound Request", who: "Requesting Airline (MC)", text: "Requests coming to us from other airlines. We fly their passengers, and this is the part of each charge we receive." },
+  { key: "outbound", title: "Outbound Request", who: "Receiving Airline (OC)", text: "Requests from us to other airlines in the network. They fly our passengers, and this is the part of each charge they receive." },
+] as const;
+
 function Reprotection({ p, set }: { p: Policy; set: (p: Policy) => void }) {
-  const head = ["Partner", "Base Fare", "Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)", "Minimum Hour To Flight", "Maximum Hour To Flight", "Status"];
-  const put = (i: number, patch: Partial<Policy["reprotection"][0]>) => set({ ...p, reprotection: swap(p.reprotection, i, { ...p.reprotection[i], ...patch }) });
+  const fees = ["Base Fare", "Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)", "Minimum Hour To Flight", "Maximum Hour To Flight"];
   return (
-    <div className="rounded-xl border border-line bg-[#fafbfc] pb-3"><h3 className="px-5 py-4 text-xl font-medium">Partner Fee Allocation</h3>
-      <Grid head={head}>{p.reprotection.map((r, i) => <tr key={i}><td><PlainSelect aria-label={`Partner ${i + 1}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Air Peace", "Ibom Air", "ValueJet"]} value={r.partner} onChange={(e) => put(i, { partner: e.target.value })} /></td>{r.values.map((v, j) => <td key={j}><input aria-label={`${head[j + 1]}, ${r.partner}`} className={box} value={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.value) })} /></td>)}<td><PlainSelect aria-label={`Status, ${r.partner}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Approved", "Pending", "Declined"]} value={r.status} onChange={(e) => put(i, { status: e.target.value })} /></td></tr>)}</Grid>
-    </div>
+    <div className="space-y-6">{DIRECTIONS.map(({ key, title, who, text }) => {
+      const rows = p.reprotection[key];
+      const put = (i: number, patch: Partial<(typeof rows)[0]>) => set({ ...p, reprotection: { ...p.reprotection, [key]: swap(rows, i, { ...rows[i], ...patch }) } });
+      return (
+        <section key={key} aria-label={title} className="rounded-xl border border-line bg-[#fafbfc] pb-3"><h3 className="px-5 pt-4 text-xl font-medium">{title}</h3><p className="px-5 pt-1 pb-3 text-[13px] text-muted">{text}</p>
+          <Grid head={[who, ...fees, "Status"]}>{rows.map((r, i) => <tr key={i}><td><PlainSelect aria-label={`${title}, airline ${i + 1}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Air Peace", "Ibom Air", "ValueJet"]} taken={rows.filter((_, k) => k !== i).map((x) => x.partner)} value={r.partner} onChange={(e) => put(i, { partner: e.target.value })} /></td>{r.values.map((v, j) => <td key={j}><input aria-label={`${title}, ${fees[j]}, ${r.partner}`} className={box} value={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.value) })} /></td>)}<td><PlainSelect aria-label={`${title}, status, ${r.partner}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Approved", "Pending", "Declined"]} value={r.status} onChange={(e) => put(i, { status: e.target.value })} /></td></tr>)}</Grid>
+        </section>
+      );
+    })}</div>
   );
 }
 

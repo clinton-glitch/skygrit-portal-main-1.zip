@@ -218,6 +218,9 @@ const REFUND_RULES: { reason: string; timeline: string; limit?: [string, string]
   { reason: "Flight Cancellation by Airline", timeline: "Instant", base: ["100%"], other: "100%", penalty: ["₦0"] },
 ];
 
+const partnerRates = (statuses: string[]) => ([["Air Peace", ["80%", "0%", "100%", "100%", "0%", "1", "2"]], ["Ibom Air", ["60%", "0%", "80%", "100%", "0%", "1", "2"]], ["ValueJet", ["70%", "0%", "90%", "100%", "0%", "1", "2"]]] as [string, string[]][])
+  .map(([partner, values], i) => ({ partner, values, status: statuses[i] }));
+
 export function seedPolicy(id: string, name: string, status: Policy["status"], summary: string, route: string, cabin: string, client: string): Policy {
   const on = [true, false, true, false, true, true, true, true, true, true, false, false, true];
   let k = 0;
@@ -231,7 +234,8 @@ export function seedPolicy(id: string, name: string, status: Policy["status"], s
   return { id, name, status, summary, updated: "2023-10-15", policyName: policyName(route, cabin, client), description: summary, route, cabin, client, classes: [...CLASSES],
     matrix: Object.entries(POLICY_CATEGORIES).map(([category, subs]) => ({ category, rows: subs.map((label) => { const v = on[k++]; return { label, values: Array(6).fill(v) }; }) })),
     refund, care: careRules(route),
-    reprotection: ([["Air Peace", ["80%", "0%", "100%", "100%", "0%", "1", "2"], "Declined"], ["Ibom Air", ["60%", "0%", "80%", "100%", "0%", "1", "2"], "Approved"], ["ValueJet", ["70%", "0%", "90%", "100%", "0%", "1", "2"], "Pending"]] as [string, string[], string][]).map(([partner, values, st]) => ({ partner, values, status: st })),
+    /* Outbound rates are from the sheet (Table 16: Rerouting). Inbound starts with the same rates until the airline sets its own. */
+    reprotection: { inbound: partnerRates(["Approved", "Approved", "Pending"]), outbound: partnerRates(["Declined", "Approved", "Pending"]) },
     compensation: { rows: ([["2 - 3 hours", ["₦5,000", "₦7,500", "₦10,000", "₦15,000", "₦20,000", "₦30,000"]], ["3 - 4 hours", ["₦10,000", "₦15,000", "₦20,000", "₦20,000", "₦20,000", "₦30,000"]],
       ["4 - 6 hours", ["₦15,000", "₦22,000", "₦30,000", "₦35,000", "₦40,000", "₦50,000"]], ["6+ hours", ["₦25,000", "₦37,500", "₦50,000", "₦60,000", "₦70,000", "₦80,000"]]] as [string, string[]][]).map(([label, values]) => ({ label, values })),
       applies: { Technical: true, Operational: true, "Crew Related": true, Overbooking: true },
@@ -282,7 +286,7 @@ const policies: Policy[] = [seedPolicy("POL-1", "Economy", "Active", "Default re
     seedPolicy("POL-3", "First Class", "Active", "Enhanced refund options for first class passengers", "Domestic", "First Class", EVERYONE), seedPolicy("POL-4", "Holiday Season Special Policy", "Inactive", "Modified policies for holiday season bookings", "Domestic", "Economy", PROMO),
     seedPolicy("POL-5", "Economy, Shell", "Active", "Economy class policy agreed with Shell", "Domestic", "Economy", "Shell"), seedPolicy("POL-6", "Economy", "Active", "Default policy for economy class tickets on international flights", "International", "Economy", EVERYONE)];
 
-const settings: Setting[] = [{ id: "sharing", rows: [["First Class", "15%", "85%"], ["Business Class", "25%", "75%"], ["Economy Class", "30%", "70%"]] }, { id: "upgrade", rows: [["Business Class", "First Class", "8%", "Air Peace"], ["Economy Class", "First Class", "20%", "Ibom Air"], ["Economy Class", "Business Class", "10%", "ValueJet"]] }, { id: "downgrade", rows: [["First Class", "Business Class", "15%"], ["First Class", "Economy Class", "40%"], ["Business Class", "Economy Class", "20%"]] },
+const settings: Setting[] = [{ id: "sharing", rows: [["First Class", "15%", "85%"], ["Business Class", "25%", "75%"], ["Economy Class", "30%", "70%"]] }, { id: "upgrade", rows: [["Business Class", "First Class", "40%", "Air Peace"], ["Economy Class", "First Class", "60%", "Ibom Air"], ["Economy Class", "Business Class", "50%", "ValueJet"]] }, { id: "downgrade", rows: [["First Class", "Business Class", "15%"], ["First Class", "Economy Class", "20%"], ["Business Class", "Economy Class", "18%"]] },
     { id: "approvals", type: "dependent", notify: true, levels: [{ name: "First Approval", approver: "Department", target: "Finance Team (finance@example.com)" }, { name: "Second Approval", approver: "User", target: "" }] }];
 
 const templates: Template[] = ([["Booking Confirmation", "Published", 342], ["Flight Delay Notification", "Published", 342], ["Check-in Reminder", "Published", 342], ["Gate Change Alert", "Published", 342], ["Flight Cancellation", "Draft", 0]] as [string, Template["status"], number][])

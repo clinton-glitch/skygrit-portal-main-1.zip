@@ -39,7 +39,7 @@ export interface Policy {
   id: string; name: string; status: "Active" | "Inactive"; summary: string; updated: string; policyName: string; description: string; route: string; cabin: string; client: string; classes: string[];
   matrix: { category: string; rows: { label: string; values: boolean[] }[] }[];
   refund: Record<string, { label: string; values: string[] }[]>;
-  reprotection: { partner: string; values: string[]; status: string }[];
+  reprotection: Record<"inbound" | "outbound", { partner: string; values: string[]; status: string }[]>;
   compensation: { rows: { label: string; values: string[] }[]; applies: Record<string, boolean>; excluded: Record<string, boolean>; requirements: Record<string, boolean> };
   care: { label: string; after: string; values: boolean[] }[];
 }
