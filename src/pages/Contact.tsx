@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Handshake, Mail, MessageCircle } from "lucide-react";
+import { Handshake, Mail, MessageCircle, Send } from "lucide-react";
 import { site } from "../config";
 
 const TOPICS = ["A demo", "Starting a new product", "Skygrit for airlines", "Partnership", "Something else"];
@@ -39,7 +39,7 @@ export default function Contact() {
             </div>
             <label className="block font-semibold">What is it about?<select name="topic" className={`${field} h-14 font-normal`}>{TOPICS.map((t) => <option key={t}>{t}</option>)}</select></label>
             <label className="block font-semibold">Message<textarea name="message" required rows={6} className={`${field} py-3.5 font-normal`} /></label>
-            <button className="min-h-14 rounded-xl bg-deep px-8 text-[1.0625rem] font-semibold text-white hover:bg-plum-3">Write email</button>
+            <button className="inline-flex min-h-14 items-center gap-2.5 rounded-xl bg-deep px-8 text-[1.0625rem] font-semibold text-white hover:bg-plum-3"><Send aria-hidden className="size-5" />Write email</button>
             <p role="status" className="text-body text-soft">{sent ? <>Your email app should have opened with the message ready to send. If it didn't, write to <a href={`mailto:${site.email}`} className="font-semibold text-deep underline">{site.email}</a>.</> : "This opens your email app with everything filled in."}</p>
           </div>
         </form>

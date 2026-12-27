@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import portal from "../assets/staff-portal.webp";
 import logo from "../assets/skygrit-white.svg";
 import { site } from "../config";
@@ -11,7 +12,7 @@ export default function Skygrit() {
           <img src={logo} alt="Skygrit" width={161} height={61} loading="lazy" />
           <h2 className="mt-8 text-h1">Our first product, made for airlines</h2>
           <p className="mt-6 max-w-[46ch] text-lead text-[#cfdaec]">When a flight is cancelled, Skygrit helps the airline rebook, refund and look after every passenger from one place.</p>
-          <Action to={site.skygritUrl} look="light" className="mt-9">See Skygrit</Action>
+          <Action to={site.skygritUrl} look="light" className="mt-9">See Skygrit<ArrowUpRight aria-hidden className="size-5" /></Action>
         </div>
         <img src={portal} alt="The Skygrit staff portal, showing refund totals, requests waiting for approval and a chart of requests" width={2000} height={1702} loading="lazy" className="h-auto w-full rounded-t-2xl lg:w-[125%] lg:max-w-none lg:translate-y-14 lg:rounded-2xl" />
       </div>

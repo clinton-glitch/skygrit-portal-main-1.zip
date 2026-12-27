@@ -1,19 +1,22 @@
 import { useState } from "react";
+import { ArrowRight, CalendarDays, Contact, CreditCard, Fingerprint, PiggyBank, Rocket, ShieldCheck, TrendingUp, Workflow } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import team from "../assets/team.webp";
 import Action from "../components/Action";
 import Closing from "../components/Closing";
+import IconTile from "../components/IconTile";
 import { Mark } from "../components/Logo";
 import Skygrit from "../components/Skygrit";
 import Stages from "../components/Stages";
 import { site } from "../config";
-import { solutions } from "../content";
+import { partIcons, solutions } from "../content";
 
-const SYSTEMS = ["Payments", "Identity", "Workflows", "CRM", "Compliance"];
-const REASONS = [
-  ["Build faster", "Go from idea to working product in weeks, not months."],
-  ["Spend less", "Cut infrastructure costs by up to 70% with better use of resources."],
-  ["Grow without rebuilding", "The same base carries you from first version to enterprise."],
-  ["Stay compliant", "NDPR, GDPR, ISO 27001 and PCI-DSS are part of the foundation, not an extra."],
+const SYSTEMS: [string, LucideIcon][] = [["Payments", CreditCard], ["Identity", Fingerprint], ["Workflows", Workflow], ["CRM", Contact], ["Compliance", ShieldCheck]];
+const REASONS: [string, string, LucideIcon][] = [
+  ["Build faster", "Go from idea to working product in weeks, not months.", Rocket],
+  ["Spend less", "Cut infrastructure costs by up to 70% with better use of resources.", PiggyBank],
+  ["Grow without rebuilding", "The same base carries you from first version to enterprise.", TrendingUp],
+  ["Stay compliant", "NDPR, GDPR, ISO 27001 and PCI-DSS are part of the foundation, not an extra.", ShieldCheck],
 ];
 
 export default function Home() {
@@ -26,17 +29,17 @@ export default function Home() {
           <div>
             <h1 className="text-display">The digital backbone for Africa's next billion-dollar companies</h1>
             <p className="mt-7 max-w-[48ch] text-lead text-lilac">June gives you the core systems every business needs, ready to build on. Launch sooner, and grow on the same base.</p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row"><Action to={site.demoUrl}>Book a demo</Action><Action to="/solutions" look="outline">Explore solutions</Action></div>
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row"><Action to={site.demoUrl}><CalendarDays aria-hidden className="size-5" />Book a demo</Action><Action to="/solutions" look="outline">Explore solutions<ArrowRight aria-hidden className="size-5" /></Action></div>
           </div>
           <Mark build active={active} onPick={setActive} className="mx-auto h-[340px] w-auto max-w-full sm:h-[440px] lg:h-[min(640px,calc(100svh-9rem),46vw)]" />
         </div>
         <div className="wrap pb-16 pt-8 lg:pb-20 lg:pt-4">
           <div role="group" aria-label="What June provides" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {solutions.map((s, i) => (
-              <button key={s.id} type="button" aria-pressed={i === active} onClick={() => setActive(i)} className={`rounded-xl px-5 py-4 text-left text-h2 transition-colors duration-200 max-sm:px-4 max-sm:text-[1.25rem]! ${i === active ? "bg-violet text-ink" : "bg-plum-2 hover:bg-plum-3"}`}>{s.name}</button>
+              <button key={s.id} type="button" aria-pressed={i === active} onClick={() => setActive(i)} className={`flex cursor-pointer items-center gap-3 rounded-xl px-5 py-4 text-left text-h2 transition-colors duration-200 max-sm:gap-2.5 max-sm:px-3.5 max-sm:text-[1.125rem]! ${i === active ? "bg-violet text-ink" : "bg-plum-2 hover:bg-plum-3"}`}><s.icon aria-hidden className="size-6 shrink-0 max-sm:size-5" />{s.name}</button>
             ))}
           </div>
-          <div aria-live="polite" className="mt-6 grid gap-x-12 gap-y-3 lg:grid-cols-2"><p className="max-w-[52ch] text-lead">{chosen.text}</p><p className="text-lead text-lilac">{chosen.parts.join(", ")}</p></div>
+          <div aria-live="polite" className="mt-6 grid gap-x-12 gap-y-3 lg:grid-cols-2"><p className="max-w-[52ch] text-lead">{chosen.text}</p><ul className="flex flex-wrap content-start gap-x-7 gap-y-2.5 text-lead text-lilac">{chosen.parts.map((p) => { const Icon = partIcons[p]; return <li key={p} className="flex items-center gap-2.5"><Icon aria-hidden className="size-5" />{p}</li>; })}</ul></div>
         </div>
       </section>
 
@@ -48,7 +51,7 @@ export default function Home() {
             <img src={team} alt="Three developers working at their computers" width={1200} height={800} loading="lazy" className="mt-10 h-auto w-full rounded-2xl" />
           </div>
           <ul className="flex flex-col justify-between">
-            {SYSTEMS.map((s) => <li key={s} className="flex items-center justify-between gap-4 border-b-2 border-line py-5 text-h1 text-deep first:pt-0 last:border-0">{s}<span className="rounded-lg bg-mist px-3 py-1.5 font-sans text-base font-semibold tracking-normal text-deep">Ready</span></li>)}
+            {SYSTEMS.map(([s, icon]) => <li key={s} className="flex items-center justify-between gap-4 border-b-2 border-line py-5 text-h1 text-deep first:pt-0 last:border-0"><span className="flex items-center gap-5 max-sm:gap-4 max-[359px]:gap-3"><IconTile icon={icon} />{s}</span><span className="rounded-lg bg-mist px-3 py-1.5 font-sans max-[359px]:hidden text-base font-semibold tracking-normal text-deep">Ready</span></li>)}
           </ul>
         </div>
       </section>
@@ -65,7 +68,7 @@ export default function Home() {
       <section className="section-y bg-white">
         <div className="wrap grid gap-12 lg:grid-cols-[4fr_8fr] lg:gap-20">
           <h2 className="text-h1">Why teams choose June</h2>
-          <dl className="grid gap-x-12 gap-y-12 sm:grid-cols-2">{REASONS.map(([t, d]) => <div key={t}><dt className="text-h2 text-deep">{t}</dt><dd className="mt-3 max-w-[38ch] text-body text-soft">{d}</dd></div>)}</dl>
+          <dl className="grid gap-x-12 gap-y-12 sm:grid-cols-2">{REASONS.map(([t, d, icon]) => <div key={t}><IconTile icon={icon} /><dt className="mt-5 text-h2 text-deep">{t}</dt><dd className="mt-3 max-w-[38ch] text-body text-soft">{d}</dd></div>)}</dl>
         </div>
       </section>
 

@@ -1,3 +1,7 @@
+import instagram from "./assets/instagram.svg";
+import linkedin from "./assets/linkedin.svg";
+import x from "./assets/x.svg";
+
 // Change the contact details and links here. Nothing else needs editing.
 const partnerships = "partnerships@juneinfra.com";
 const mail = (subject: string) => `mailto:${partnerships}?subject=${encodeURIComponent(subject)}`;
@@ -15,9 +19,9 @@ export const site = {
 };
 
 export const social = [
-  { label: "Instagram", href: "https://www.instagram.com/june.infra/" },
-  { label: "X", href: "https://x.com/Juneinfra" },
-  { label: "LinkedIn", href: "https://www.linkedin.com/company/juneinfra/" },
+  { label: "Instagram", icon: instagram, href: "https://www.instagram.com/june.infra/" },
+  { label: "X", icon: x, href: "https://x.com/Juneinfra" },
+  { label: "LinkedIn", icon: linkedin, href: "https://www.linkedin.com/company/juneinfra/" },
 ];
 
 export const nav = [
