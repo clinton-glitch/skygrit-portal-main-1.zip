@@ -76,7 +76,7 @@ export default function Benefits() {
     gsap.from($("[data-list=log] > li"), { opacity: 0, y: -26, stagger: { each: 0.35, from: "end" }, scrollTrigger: when("log") });
   });
   return (
-    <section ref={root} id="benefits" className="section-y bg-white">
+    <section ref={root} id="benefits" className="section-y overflow-x-clip bg-white">
       <div className="wrap">
         <h2 className="text-h1 text-navy">What your airline gets</h2>
 

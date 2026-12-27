@@ -176,7 +176,7 @@ export default function HowItWorks() {
     });
   });
   return (
-    <section ref={root} id="how-it-works" className="section-y bg-mist">
+    <section ref={root} id="how-it-works" className="section-y overflow-x-clip bg-mist">
       <div className="wrap">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
           <h2 className="text-h1 text-navy">Follow one cancelled flight</h2>
