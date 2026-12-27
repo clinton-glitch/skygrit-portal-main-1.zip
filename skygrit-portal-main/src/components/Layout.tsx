@@ -22,7 +22,7 @@ export default function Layout() {
       {open && <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-black/50 lg:hidden" />}
       <div className={`print-full transition-[padding] ${mini ? "lg:pl-20" : "lg:pl-[268px]"}`}>
         <Headbar user={currentStaff} data={data} onMenu={() => setOpen(true)} />
-        <main className="max-w-[1652px] px-4 pt-6 pb-14 sm:px-8 2xl:px-[60px]"><Outlet /></main>
+        <main className="px-4 pt-6 pb-14 sm:px-8 2xl:px-[60px]"><Outlet /></main>
       </div>
     </div>
   );

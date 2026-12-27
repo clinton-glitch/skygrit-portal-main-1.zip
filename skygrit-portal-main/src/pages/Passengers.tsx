@@ -33,7 +33,7 @@ function UploadModal({ onClose, onSaved }: { onClose: () => void; onSaved: (m: s
   const submit = () => save(async () => { const { added, updated } = await api.post<{ added: number; updated: number }>("/passengers/upload", { passengers: ready }); onSaved(updated ? `${people(added)} added and ${people(updated)} updated.` : `${people(added)} added.`); });
 
   return (
-    <Modal title="Upload Disrupted Passengers" sub="Passengers on this list can sign in to the passenger app" onClose={onClose}>
+    <Modal title="Upload Disrupted Passengers" onClose={onClose}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-field px-4 py-3"><p className="text-[13px] text-ink-2">Start from the template so the headings match.</p><button type="button" onClick={() => downloadCsv("disrupted-passengers-template", COLUMNS, [EXAMPLE])} className="font-medium text-brand hover:underline">Download template</button></div>
       <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void pick(e.dataTransfer.files[0]); }} className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[#c3c9ce] px-4 py-8 text-center hover:border-brand has-focus-visible:outline-2 has-focus-visible:outline-brand">
         <input type="file" accept=".csv" aria-label="Passenger file" disabled={!lists} className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
@@ -94,7 +94,7 @@ export default function Passengers() {
 
   return (
     <>
-      <PageHeader title="Disrupted Passengers" sub="Only passengers on this list can sign in to the passenger app"><Button look="primary" onClick={() => setUploading(true)}><Upload className="size-4" aria-hidden />Upload Passengers</Button></PageHeader>
+      <PageHeader title="Disrupted Passengers"><Button look="primary" onClick={() => setUploading(true)}><Upload className="size-4" aria-hidden />Upload Passengers</Button></PageHeader>
       <Card>
         <ListToolbar search={search} onSearch={(v) => { setSearch(v); setPage(0); }} placeholder="Search by name, PNR or flight" filters={{ Disruption: kinds, Access: ["Active", "Inactive"] }} picked={picked} onPick={(v) => { setPicked(v); setPage(0); }} onRefresh={reload}
           onCsv={() => downloadCsv("disrupted-passengers", ["PNR", "First Name", "Last Name", "Flight", "From", "To", "Scheduled Departure", "Disruption", "Email", "Phone", "Access"], rows.map((p) => [p.pnr, p.first, p.last, p.flight, p.from, p.to, p.departs, p.disruption, p.email, p.phone, p.status]))} />

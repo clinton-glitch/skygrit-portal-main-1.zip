@@ -272,7 +272,7 @@ export function NewPolicy() {
           <FormError>{error}</FormError>
           <div className="flex gap-3"><ButtonLink to="/policies">Cancel</ButtonLink><Button type="submit" look="primary" busy={busy}>Create Policy</Button></div>
         </form></Card>
-        <aside className="max-w-[420px] rounded-xl bg-brand-soft p-5"><h3 className="text-base font-semibold">Policy Template</h3><p className="mt-1.5 mb-4 text-[13px]">Download and upload policy template</p>
+        <aside className="rounded-xl bg-brand-soft p-5"><h3 className="text-base font-semibold">Policy Template</h3><p className="mt-1.5 mb-4 text-[13px]">Download and upload policy template</p>
           <Button className="w-full" onClick={() => downloadCsv("policy-template", ["Category", "Sub-Category", "Yanky", "Mike", "X-Ray", "India", "Nancy", "Bravo"], [["Trip", "One-Way", "Yes", "Yes", "No", "No", "No", "No"]])}>Download Template<Download className="size-4" aria-hidden /></Button>
           <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }} className="mt-4 block rounded-lg border border-dashed border-brand/60 px-4 py-7 text-center text-[13px] has-focus-visible:outline-2 has-focus-visible:outline-brand"><input type="file" className="sr-only" accept=".svg,.png,.jpg,.jpeg,.pdf,.csv" onChange={(e) => pick(e.target.files?.[0])} /><strong className="font-semibold text-brand">{file ? "Choose another file" : "Click to upload"}</strong>{!file && " or drag and drop"}<span className="mt-1.5 block">{file || "SVG, PNG, JPG, PDF or CSV"}</span></label>
           {bad && <p role="alert" className="mt-3 text-[13px] text-[#b3261e]">{bad}</p>}

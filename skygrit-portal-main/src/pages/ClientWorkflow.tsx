@@ -23,7 +23,7 @@ function Editor({ client }: { client: Client }) {
   return (
     <>
       <PageHeader title={`Workflow Configuration: ${client.name}`} sub="Define resolution options and workflows for this client"><BackLink to={`/clients/${client.id}`} /></PageHeader>
-      <Card className="max-w-[1238px] p-6 sm:p-8">
+      <Card className="p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-lg font-semibold">Resolution Options</h2><p className="mt-1 text-[13px] text-muted">Select the resolution options available for this client type</p></div><Button look="primary" size="lg" busy={busy} onClick={() => save(async () => { await api.put(`/clients/${client.id}`, { workflow: w }); toast("Configuration saved."); })}>Save Configuration</Button></div>
         <FormError>{error}</FormError>
         <div className="mt-5 grid gap-4 border-b border-line pb-8 sm:grid-cols-3 xl:grid-cols-5">{RESOLUTIONS.map((o) => <Pick key={o} type="checkbox" name="options" title={o} on={w.options.includes(o)} onChange={() => flip(o)} />)}</div>

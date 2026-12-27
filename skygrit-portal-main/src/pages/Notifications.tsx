@@ -100,7 +100,7 @@ function Channels() {
   return (
     <>
       <h2 className="text-xl font-semibold">Channel Settings</h2><p className="mb-6 text-[13px] text-muted">Configure delivery channels and provider settings</p>
-      <div className="max-w-[1488px] space-y-6">{data.map((c) => <ChannelCard key={c.id} channel={c} />)}
+      <div className="space-y-6">{data.map((c) => <ChannelCard key={c.id} channel={c} />)}
         <Card className="p-6"><h3 className="text-lg font-semibold">Test Notification</h3><form onSubmit={send}><div className="mt-5 grid gap-5 md:grid-cols-3"><Select label="Channel" options={["Email", "SMS"]} value={test.channel} onChange={(e) => setTest({ ...test, channel: e.target.value, to: "" })} /><Select label="Template" options={(templates ?? []).map((t) => t.name)} value={test.template} onChange={(e) => setTest({ ...test, template: e.target.value })} /><Input label="Recipient" required type={test.channel === "Email" ? "email" : "tel"} placeholder={test.channel === "Email" ? "email@example.com" : "+234 800 000 0000"} value={test.to} onChange={(e) => setTest({ ...test, to: e.target.value })} /></div><FormError>{failed}</FormError><Button type="submit" look="primary" busy={busy} className="mt-6 w-28">Send</Button></form></Card></div>
     </>
   );

@@ -24,7 +24,7 @@ function Editor({ setup, users }: { setup: Setup; users: User[] }) {
   return (
     <>
       <PageHeader title="Workflow Configuration: Internal Approval" sub="Define approval steps and departments for the semi-automated refund workflow"><BackLink to={back} /></PageHeader>
-      <Card className="max-w-[1238px] p-6 sm:p-8">
+      <Card className="p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="text-xl font-semibold">Refund Workflow</h2><Button look="primary" busy={busy} onClick={() => save(async () => { if (incomplete) throw new Error("Give each approval level a name and choose who approves it."); await api.put("/settings/approvals", s); toast("Approval steps saved."); })}>Save Configuration</Button></div>
         <FormError>{error}</FormError>
         <h3 className="mt-7 mb-3 font-semibold">Process Sequence</h3>

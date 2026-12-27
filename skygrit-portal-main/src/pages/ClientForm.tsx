@@ -42,7 +42,7 @@ function Form({ client, clients, units }: { client?: Client; clients: Client[]; 
   return (
     <>
       <PageHeader title={client ? "Edit Client" : "Create New Client"} sub={client ? "Update client profile, business category, and fares classification" : "Add a new client to the system"}><BackLink to={back} /></PageHeader>
-      <Card className="max-w-[1468px] p-6 sm:p-10">
+      <Card className="p-6 sm:p-10">
         <form onSubmit={submit}>
           {!client && <fieldset className="mb-8"><legend className="mb-3 font-medium">Who is this client?</legend>
             <div className="grid gap-4 md:grid-cols-2">{([[false, "Specific", "One named client, such as NNPC or Wakanow"], [true, "General", "Everyone of one kind, such as all direct sales corporate clients"]] as const).map(([value, title, text]) => (
