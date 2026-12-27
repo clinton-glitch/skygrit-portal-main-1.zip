@@ -229,7 +229,7 @@ export function seedPolicy(id: string, name: string, status: Policy["status"], s
     const all = (v: string) => CLASSES.map(() => v);
     const each = (v: string[]) => CLASSES.map((_, i) => v[i] ?? v[v.length - 1]);
     refund[r.reason] = [{ label: "Refund Timeline", values: all(r.timeline) }, ...(r.limit ? [{ label: r.limit[0], values: all(r.limit[1]) }] : []), { label: "Base Fare", values: each(r.base) },
-      ...["Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)"].map((label) => ({ label, values: all(r.other) })), { label: "Penalty fee (% or flat rate)", values: each(r.penalty) }];
+      ...["Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)"].map((label) => ({ label, values: all(r.other) })), { label: "Penalty Fee", values: each(r.penalty) }];
   }
   return { id, name, status, summary, updated: "2023-10-15", policyName: policyName(route, cabin, client), description: summary, route, cabin, client, classes: [...CLASSES],
     matrix: Object.entries(POLICY_CATEGORIES).map(([category, subs]) => ({ category, rows: subs.map((label) => { const v = on[k++]; return { label, values: Array(6).fill(v) }; }) })),

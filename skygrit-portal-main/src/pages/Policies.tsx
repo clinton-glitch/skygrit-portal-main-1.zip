@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, EllipsisVertical, Info as InfoIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import Rate from "../components/Rate";
 import { useToast } from "../components/toast";
 import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Input, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
 import { PARTNERS } from "../data/partners";
@@ -10,6 +11,7 @@ import { CARE_TYPES } from "../data/careRules";
 import { api } from "../lib/api";
 import { ROUTES, isGeneral, policyName } from "../lib/clientRules";
 import { downloadCsv } from "../lib/format";
+import { SYMBOL, checkRate } from "../lib/rate";
 import { slug, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
@@ -17,6 +19,9 @@ import type { Client, Policy } from "../types";
 
 const VIEWS = ["Policy Matrix", "Refund", "Reprotection", "Compensation", "Accommodation"];
 const TIMELINES = ["Instant", "Hourly", "Next day", "3 days", "7 days", "14 days", "30 days"];
+/* These refund rows hold a time, not a rate. */
+const isTime = (label: string) => /^(Refund Timeline|Minimum|Maximum)/.test(label);
+const RATE_HINT = `Set each value as a percentage of the fare (%) or a flat amount (${SYMBOL}).`;
 const box = "h-9 w-full min-w-20 rounded-md border border-[#d9dde1] bg-white px-2.5 focus:border-brand focus:outline-none";
 const Rule = ({ children }: { children: ReactNode }) => <p className="flex gap-2.5 rounded-lg bg-brand-soft px-4 py-3 text-[13px] leading-5 text-ink-2"><InfoIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden /><span>{children}</span></p>;
 const priority = (client: string) => (isGeneral(client) ? "Lower (general client)" : "Higher (specific client)");
@@ -37,8 +42,7 @@ function Matrix({ p, set, editing, setEditing }: { p: Policy; set: (p: Policy) =
   const addClass = (e: FormEvent) => {
     e.preventDefault();
     if (p.classes.some((c) => c.toLowerCase() === name.trim().toLowerCase())) return setError("That ticket class is already in the matrix.");
-    const grow = (rows: { label: string; values: string[] }[], v: string) => rows.map((r) => ({ ...r, values: [...r.values, v] }));
-    set({ ...p, classes: [...p.classes, name.trim()], matrix: p.matrix.map((c) => ({ ...c, rows: c.rows.map((r) => ({ ...r, values: [...r.values, false] })) })), refund: Object.fromEntries(Object.entries(p.refund).map(([k, rows]) => [k, grow(rows, "0")])), compensation: { ...p.compensation, rows: grow(p.compensation.rows, "₦0") } });
+    set({ ...p, classes: [...p.classes, name.trim()], matrix: p.matrix.map((c) => ({ ...c, rows: c.rows.map((r) => ({ ...r, values: [...r.values, false] })) })), refund: Object.fromEntries(Object.entries(p.refund).map(([k, rows]) => [k, rows.map((r) => ({ ...r, values: [...r.values, isTime(r.label) ? r.values[r.values.length - 1] : "0%"] }))])), compensation: { ...p.compensation, rows: p.compensation.rows.map((r) => ({ ...r, values: [...r.values, `${SYMBOL}0`] })) } });
     close();
   };
   const removeClass = async () => {
@@ -88,36 +92,48 @@ function Refund({ p, set }: { p: Policy; set: (p: Policy) => void }) {
   const rows = p.refund[reason];
   const put = (i: number, j: number, v: string) => set({ ...p, refund: { ...p.refund, [reason]: swap(rows, i, { ...rows[i], values: swap(rows[i].values, j, v) }) } });
   return (
-    <div className="rounded-xl border border-line bg-[#fafbfc]"><h3 className="px-5 pt-4 text-xl font-medium">Refund Policy</h3><Tabs small items={Object.keys(p.refund)} value={reason} onChange={setReason} />
+    <div className="rounded-xl border border-line bg-[#fafbfc]"><h3 className="px-5 pt-4 text-xl font-medium">Refund Policy</h3><p className="px-5 pt-1 text-[13px] text-muted">Set each charge as a percentage of what was paid (%) or a flat amount ({SYMBOL}).</p><Tabs small items={Object.keys(p.refund)} value={reason} onChange={setReason} />
       {reason === "Flight Cancellation by Airline" && <div className="mx-4 mt-4"><Rule>There is no eligibility check for this reason. The system only confirms that the airline cancelled the flight.</Rule></div>}
-      <div className="m-4 rounded-lg bg-white"><Grid head={["Sub-Categories", ...p.classes]}>{rows.map((r, i) => <tr key={r.label}><td className="min-w-48 font-medium">{r.label}</td>{r.values.map((v, j) => <td key={j}>{r.label === "Refund Timeline" ? <PlainSelect aria-label={`${r.label}, ${p.classes[j]}`} className="h-9! min-w-24 px-2.5! pr-8!" options={[...new Set([...TIMELINES, v])]} value={v} onChange={(e) => put(i, j, e.target.value)} /> : <input aria-label={`${r.label}, ${p.classes[j]}`} className={box} value={v} onChange={(e) => put(i, j, e.target.value)} />}</td>)}</tr>)}</Grid></div>
+      <div className="m-4 rounded-lg bg-white"><Grid head={["Sub-Categories", ...p.classes]}>{rows.map((r, i) => <tr key={r.label}><td className="min-w-48 font-medium">{r.label}</td>{r.values.map((v, j) => <td key={j}>{r.label === "Refund Timeline" ? <PlainSelect aria-label={`${r.label}, ${p.classes[j]}`} className="h-9! min-w-24 px-2.5! pr-8!" options={[...new Set([...TIMELINES, v])]} value={v} onChange={(e) => put(i, j, e.target.value)} /> : isTime(r.label) ? <input aria-label={`${r.label}, ${p.classes[j]}`} className={box} value={v} onChange={(e) => put(i, j, e.target.value)} /> : <Rate label={`${r.label}, ${p.classes[j]}`} value={v} onChange={(x) => put(i, j, x)} />}</td>)}</tr>)}</Grid></div>
     </div>
   );
 }
 
 /* MC is the marketing carrier that sold the ticket. OC is the operating carrier that flies the passenger. */
 const DIRECTIONS = [
-  { key: "inbound", title: "Inbound Request", add: "Add Inbound", who: "Requesting Airline (MC)", text: "Requests coming to us from other airlines. We fly their passengers, and this is the part of each charge we receive." },
-  { key: "outbound", title: "Outbound Request", add: "Add Outbound", who: "Receiving Airline (OC)", text: "Requests from us to other airlines in the network. They fly our passengers, and this is the part of each charge they receive." },
+  { key: "inbound", title: "Inbound Request", add: "Add Inbound", who: "Requesting Airline (MC)", text: "Requests coming to us from other airlines. We fly their passengers, and this is the percentage or flat amount we receive for each charge." },
+  { key: "outbound", title: "Outbound Request", add: "Add Outbound", who: "Receiving Airline (OC)", text: "Requests from us to other airlines in the network. They fly our passengers, and this is the percentage or flat amount they receive for each charge." },
 ] as const;
 
-/* Checks both tables before saving, and writes "80" as "80%". The first five values are shares, the last two are hours. */
+const FEES = ["Base Fare", "Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)", "Minimum Hour To Flight", "Maximum Hour To Flight"];
+
+/* Checks both tables before saving. The first five values are rates, the last two are hours. */
 function checkReprotection(all: Policy["reprotection"]): Policy["reprotection"] {
   const tidy = (rows: Policy["reprotection"]["inbound"], title: string) => rows.map((r) => {
     if (!r.partner) throw new Error(`${title}: please choose an airline for the new row, or remove it.`);
     const where = `${title}, ${r.partner}`;
-    const nums = r.values.map((v) => (v.trim() ? Number(v.replace("%", "")) : NaN));
-    if (!nums.slice(0, 5).every((n) => n >= 0 && n <= 100)) throw new Error(`${where}: each charge must be between 0% and 100%.`);
-    if (!nums.slice(5).every((n) => n >= 0)) throw new Error(`${where}: please enter the minimum and maximum hours to flight.`);
-    if (nums[5] > nums[6]) throw new Error(`${where}: the minimum hours can't be more than the maximum.`);
-    return { ...r, values: nums.map((n, i) => (i < 5 ? `${n}%` : String(n))) };
+    const rates = r.values.slice(0, 5).map((v, i) => checkRate(v, `${where}, ${FEES[i]}`));
+    const hours = r.values.slice(5).map((v) => (v.trim() ? Number(v) : NaN));
+    if (!hours.every((n) => n >= 0)) throw new Error(`${where}: please enter the minimum and maximum hours to flight.`);
+    if (hours[0] > hours[1]) throw new Error(`${where}: the minimum hours can't be more than the maximum.`);
+    return { ...r, values: [...rates, ...hours.map(String)] };
   });
   return { inbound: tidy(all.inbound, "Inbound Request"), outbound: tidy(all.outbound, "Outbound Request") };
 }
 
+/* Every rate in the policy must be a real percentage or amount before it is saved. */
+function checkRates(body: Partial<Policy>, classes: string[]): Partial<Policy> {
+  const tidy = (rows: { label: string; values: string[] }[], where: string) => rows.map((r) => (isTime(r.label) ? r : { ...r, values: r.values.map((v, i) => checkRate(v, `${where}, ${r.label}, ${classes[i]}`)) }));
+  return {
+    ...body,
+    ...(body.refund && { refund: Object.fromEntries(Object.entries(body.refund).map(([reason, rows]) => [reason, tidy(rows, `Refund, ${reason}`)])) }),
+    ...(body.reprotection && { reprotection: checkReprotection(body.reprotection) }),
+    ...(body.compensation && { compensation: { ...body.compensation, rows: tidy(body.compensation.rows, "Compensation") } }),
+  };
+}
+
 function Reprotection({ p, set }: { p: Policy; set: (p: Policy) => void }) {
   const [added, setAdded] = useState("");
-  const fees = ["Base Fare", "Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)", "Minimum Hour To Flight", "Maximum Hour To Flight"];
   return (
     <div className="space-y-6">{DIRECTIONS.map(({ key, title, add, who, text }) => {
       const rows = p.reprotection[key];
@@ -126,8 +142,8 @@ function Reprotection({ p, set }: { p: Policy; set: (p: Policy) => void }) {
       const name = (r: (typeof rows)[0]) => r.partner || "new airline";
       return (
         <section key={key} aria-label={title} className="rounded-xl border border-line bg-[#fafbfc] pb-3"><div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3"><div className="min-w-0 flex-1 basis-64"><h3 className="text-xl font-medium">{title}</h3><p className="mt-1 text-[13px] text-muted">{text}</p></div>
-            <Button size="sm" look="blue" disabled={rows.length >= PARTNERS.length} onClick={() => { setAdded(`${key}-${rows.length}`); setRows([...rows, { partner: "", values: fees.map(() => ""), status: "Pending" }]); }}><Plus className="size-4" aria-hidden />{add}</Button></div>
-          <Grid head={[who, ...fees, "Status"]}>{rows.map((r, i) => <tr key={i}><td><span className="flex items-center gap-1"><PlainSelect autoFocus={added === `${key}-${i}`} aria-label={`${title}, airline ${i + 1}`} className="h-9! min-w-36 px-2.5! pr-8!" box="flex-1" placeholder="Select airline" options={PARTNERS} taken={rows.filter((_, k) => k !== i).map((x) => x.partner)} value={r.partner} onChange={(e) => put(i, { partner: e.target.value })} /><button type="button" aria-label={`Remove ${name(r)} from ${title}`} onClick={() => { setAdded(""); setRows(rows.filter((_, k) => k !== i)); }} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#8a9196] hover:bg-[#ffe1e1] hover:text-[#d32f2f]"><Trash2 className="size-4" aria-hidden /></button></span></td>{r.values.map((v, j) => <td key={j}><input aria-label={`${title}, ${fees[j]}, ${name(r)}`} placeholder={j < 5 ? "0%" : "0"} className={box} value={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.value) })} /></td>)}<td><PlainSelect aria-label={`${title}, status, ${name(r)}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Approved", "Pending", "Declined"]} value={r.status} onChange={(e) => put(i, { status: e.target.value })} /></td></tr>)}</Grid>
+            <Button size="sm" look="blue" disabled={rows.length >= PARTNERS.length} onClick={() => { setAdded(`${key}-${rows.length}`); setRows([...rows, { partner: "", values: FEES.map(() => ""), status: "Pending" }]); }}><Plus className="size-4" aria-hidden />{add}</Button></div>
+          <Grid head={[who, ...FEES, "Status"]}>{rows.map((r, i) => <tr key={i}><td><span className="flex items-center gap-1"><PlainSelect autoFocus={added === `${key}-${i}`} aria-label={`${title}, airline ${i + 1}`} className="h-9! min-w-36 px-2.5! pr-8!" box="flex-1" placeholder="Select airline" options={PARTNERS} taken={rows.filter((_, k) => k !== i).map((x) => x.partner)} value={r.partner} onChange={(e) => put(i, { partner: e.target.value })} /><button type="button" aria-label={`Remove ${name(r)} from ${title}`} onClick={() => { setAdded(""); setRows(rows.filter((_, k) => k !== i)); }} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#8a9196] hover:bg-[#ffe1e1] hover:text-[#d32f2f]"><Trash2 className="size-4" aria-hidden /></button></span></td>{r.values.map((v, j) => <td key={j}>{j < 5 ? <Rate label={`${title}, ${FEES[j]}, ${name(r)}`} value={v} onChange={(x) => put(i, { values: swap(r.values, j, x) })} /> : <input aria-label={`${title}, ${FEES[j]}, ${name(r)}`} placeholder="0" className={box} value={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.value) })} />}</td>)}<td><PlainSelect aria-label={`${title}, status, ${name(r)}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Approved", "Pending", "Declined"]} value={r.status} onChange={(e) => put(i, { status: e.target.value })} /></td></tr>)}</Grid>
           {rows.length > 0 && <p className="px-5 pt-3 text-[13px] text-muted 2xl:hidden">Scroll the table sideways for hours to flight and status</p>}
           {rows.length === 0 && <p className="py-8 text-center text-muted">No airlines yet. Choose {add} to set one up.</p>}
         </section>
@@ -143,8 +159,8 @@ function Compensation({ p, set }: { p: Policy; set: (p: Policy) => void }) {
   );
   return (
     <div className="rounded-xl border border-line bg-[#fafbfc] p-4 sm:p-5"><h3 className="mb-3 text-xl font-medium">Delay Compensation Matrix</h3>
-      <div className="mb-4"><Rule>{p.route === "Domestic" ? "NCAA 19.8: compensation is 25% of the fare on domestic flights. It can be reduced when the passenger is rerouted in time." : "NCAA 19.8: compensation is 30% of the fare on international flights. It can be reduced when the passenger is rerouted in time."}</Rule></div>
-      <Grid head={["Sub-Categories", ...p.classes]}>{c.rows.map((r, i) => <tr key={r.label}><td className="min-w-32">{r.label}</td>{r.values.map((v, j) => <td key={j}><input aria-label={`${r.label}, ${p.classes[j]}`} className={box} value={v} onChange={(e) => set({ ...p, compensation: { ...c, rows: swap(c.rows, i, { ...r, values: swap(r.values, j, e.target.value) }) } })} /></td>)}</tr>)}</Grid>
+      <p className="mb-4 text-[13px] text-muted">{RATE_HINT}</p>
+      <Grid head={["Sub-Categories", ...p.classes]}>{c.rows.map((r, i) => <tr key={r.label}><td className="min-w-32">{r.label}</td>{r.values.map((v, j) => <td key={j}><Rate label={`${r.label}, ${p.classes[j]}`} value={v} onChange={(x) => set({ ...p, compensation: { ...c, rows: swap(c.rows, i, { ...r, values: swap(r.values, j, x) }) } })} /></td>)}</tr>)}</Grid>
       <div className="mt-6 grid gap-5 md:grid-cols-2">{group("Compensation Applies When", <CircleCheck className="size-5 text-[#15803d]" />, "applies")}{group("Compensation Excluded When", <CircleAlert className="size-5 text-[#d32f2f]" />, "excluded")}<div className="md:col-span-2">{group("Passenger Requirements", <InfoIcon className="size-5 text-[#2f80ed]" />, "requirements", true)}</div></div>
     </div>
   );
@@ -154,8 +170,7 @@ function Accommodation({ p, set }: { p: Policy; set: (p: Policy) => void }) {
   const put = (i: number, patch: Partial<Policy["care"][0]>) => set({ ...p, care: swap(p.care, i, { ...p.care[i], ...patch }) });
   return (
     <div className="rounded-xl border border-line bg-[#fafbfc] p-4 sm:p-5"><h3 className="text-xl font-medium">Accommodation & Care</h3><p className="mt-1 mb-4 text-[13px] text-muted">What passengers get while they wait, and when it starts</p>
-      <div className="mb-4 rounded-lg border border-line bg-white"><Grid head={["Situation", "Starts After", ...CARE_TYPES]}>{p.care.map((r, i) => <tr key={r.label}><td className="min-w-44 font-medium">{r.label}</td><td><input aria-label={`${r.label}, starts after`} className={`${box} min-w-28!`} value={r.after} onChange={(e) => put(i, { after: e.target.value })} /></td>{r.values.map((v, j) => <td key={j}><input type="checkbox" aria-label={`${CARE_TYPES[j]}, ${r.label}`} checked={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.checked) })} className="size-[18px] accent-brand" /></td>)}</tr>)}</Grid></div>
-      <Rule>NCAA 19.6 and 19.10: {p.route === "Domestic" ? "the airline must also explain a delay within 30 minutes." : "care grows with the length of the delay."} Passengers with special needs come first.</Rule>
+      <div className="rounded-lg border border-line bg-white"><Grid head={["Situation", "Starts After", ...CARE_TYPES]}>{p.care.map((r, i) => <tr key={r.label}><td className="min-w-44 font-medium">{r.label}</td><td><input aria-label={`${r.label}, starts after`} className={`${box} min-w-28!`} value={r.after} onChange={(e) => put(i, { after: e.target.value })} /></td>{r.values.map((v, j) => <td key={j}><input type="checkbox" aria-label={`${CARE_TYPES[j]}, ${r.label}`} checked={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.checked) })} className="size-[18px] accent-brand" /></td>)}</tr>)}</Grid></div>
     </div>
   );
 }
@@ -168,7 +183,7 @@ function Editor({ policy, onSaved }: { policy: Policy; onSaved: (p: Policy, m: s
   const { busy, error, save } = useSave();
   const dirty = JSON.stringify(p) !== JSON.stringify(policy);
   const props = { p, set };
-  const put = (body: Partial<Policy>, m: string) => save(async () => { const next = await api.put<Policy>(`/policies/${p.id}`, body.reprotection ? { ...body, reprotection: checkReprotection(body.reprotection) } : body); setEditing(false); setDetails(false); onSaved(next, m); });
+  const put = (body: Partial<Policy>, m: string) => save(async () => { const next = await api.put<Policy>(`/policies/${p.id}`, checkRates(body, p.classes)); setEditing(false); setDetails(false); onSaved(next, m); });
   return (
     <Card className="min-w-0">
       <div className="flex h-14 items-center justify-between border-b border-line px-6"><h2 className="font-semibold">Policy Details</h2>

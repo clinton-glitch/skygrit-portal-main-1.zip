@@ -1,2 +1,2 @@
 /* Airlines a policy can work with. To offer another airline, add it here. */
-export const PARTNERS = ["Air Peace", "Ibom Air", "ValueJet", "Aero Contractors", "Arik Air", "Green Africa", "Max Air", "Overland Airways", "United Nigeria Airlines"];
+export const PARTNERS = ["Air Peace", "Ibom Air", "ValueJet", "Aero Contractors", "Arik Air", "Green Africa", "Max Air", "Overland Airways", "United Nigeria Airlines", "British Airways", "Brussels Airlines", "Emirates", "Ethiopian Airlines", "Kenya Airways", "KLM", "Qatar Airways", "South African Airways", "Turkish Airlines"];

@@ -92,7 +92,7 @@ function General({ start }: { start: AirlineSettings }) {
       <Card><CardTitle>Region and Format</CardTitle><div className="grid gap-5 p-6 sm:grid-cols-2">
         <Select label="Time Zone" options={["Kigali (GMT+2)", "Lagos (GMT+1)", "London (GMT)", "Dubai (GMT+4)"]} value={f.zone} onChange={(e) => set({ zone: e.target.value })} />
         <Select label="Date Format" options={["27 Dec 2026", "27/12/2026", "12/27/2026", "2026-12-27"]} value={f.dates} onChange={(e) => set({ dates: e.target.value })} />
-        <Select label="Currency" options={["Nigerian naira (₦)", "Rwandan franc (RF)", "US dollar ($)"]} value={f.currency} onChange={(e) => set({ currency: e.target.value })} />
+        <Select label="Currency" options={["Nigerian naira (₦)", "Rwandan franc (RF)", "US dollar ($)", "Euro (€)", "British pound (£)"]} value={f.currency} onChange={(e) => set({ currency: e.target.value })} />
       </div></Card>
       <Card className="mt-5"><CardTitle>Security</CardTitle><div className="grid gap-5 p-6 sm:grid-cols-2"><Select label="Sign Out Automatically" hint="After this long with no activity" options={["15 minutes", "30 minutes", "1 hour", "4 hours"]} value={f.signOut} onChange={(e) => set({ signOut: e.target.value })} /></div></Card>
       <p className="mt-4 text-[13px] text-muted">These settings apply to everyone at {brand.name}.</p>

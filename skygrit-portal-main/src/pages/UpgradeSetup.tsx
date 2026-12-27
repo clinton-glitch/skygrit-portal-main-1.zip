@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import Rate from "../components/Rate";
 import { useToast } from "../components/toast";
 import { BackLink, Button, Card, FormError, Loading, PageHeader, PlainSelect } from "../components/ui";
 import { PARTNERS } from "../data/partners";
 import { api } from "../lib/api";
+import { SYMBOL, checkRate, isFlat, rateNumber } from "../lib/rate";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
 
@@ -36,13 +38,12 @@ function Section({ kind, setup }: { kind: "Upgrade" | "Downgrade"; setup: Setup 
     for (const [from, to, fare, partner] of rows) {
       if (up && (!from || !to || !partner)) throw new Error("Please choose the cabins and partner for every upgrade, or remove the empty row.");
       if (up && !above(from).includes(to)) throw new Error(`An upgrade must go to a higher cabin. Please change "${from} to ${to}".`);
-      const n = Number(fare.replace("%", ""));
-      if (!fare.trim() || !Number.isFinite(n) || n < 0 || n > 100) throw new Error("Base fare must be between 0% and 100%.");
       const id = `${from} to ${to}${up ? ` with ${partner}` : ""}`;
+      checkRate(fare, id);
       if (seen.has(id)) throw new Error(`"${id}" is listed twice. Please change or remove one.`);
       seen.add(id);
     }
-    const clean = rows.map((r) => r.map((x, j) => (j === 2 ? `${Number(x.replace("%", ""))}%` : x)));
+    const clean = rows.map((r) => r.map((x, j) => (j === 2 ? checkRate(x, "Base fare") : x)));
     await api.put(`/settings/${setup.id}`, { rows: clean });
     setRows(clean); setSaved(clean); setAdded(-1); toast(`${kind} setup saved.`);
   });
@@ -57,7 +58,7 @@ function Section({ kind, setup }: { kind: "Upgrade" | "Downgrade"; setup: Setup 
             <td className="py-2.5 pr-5"><PlainSelect autoFocus={i === added} aria-label={`${heads[0]}, row ${i + 1}`} className="h-10!" placeholder="Select cabin" options={CABINS.slice(0, -1)} value={r[0]} onChange={(e) => putFrom(i, e.target.value)} /></td>
             <td className="py-2.5 pr-5"><PlainSelect aria-label={`${heads[1]}, row ${i + 1}`} className="h-10!" placeholder="Select cabin" options={above(r[0])} disabled={!r[0]} value={r[1]} onChange={(e) => put(i, 1, e.target.value)} /></td>
           </> : [0, 1].map((j) => <td key={j} className="py-2.5 pr-5">{r[j]}</td>)}
-          <td className="py-2.5 pr-5"><input aria-label={`Base fare, row ${i + 1}`} placeholder={up ? "e.g. 40%" : undefined} value={r[2]} onChange={(e) => put(i, 2, e.target.value)} className="h-10 w-full max-w-44 rounded-lg border border-[#d9dde1] bg-white px-3 focus:border-brand focus:outline-none" /></td>
+          <td className="py-2.5 pr-5"><Rate label={`Base fare, row ${i + 1}`} value={r[2]} onChange={(v) => put(i, 2, v)} className="h-10! max-w-44" /></td>
           {up ? <><td className="py-2.5 pr-3"><PlainSelect aria-label={`Partner, row ${i + 1}`} className="h-10!" placeholder="Select partner" options={PARTNERS} value={r[3]} onChange={(e) => put(i, 3, e.target.value)} /></td>
             <td className="py-2.5"><button type="button" aria-label={`Remove upgrade, row ${i + 1}`} onClick={() => { setAdded(-1); setRows(rows.filter((_, k) => k !== i)); }} className="grid size-10 place-items-center rounded-lg text-[#8a9196] hover:bg-[#ffe1e1] hover:text-[#d32f2f]"><Trash2 className="size-4" aria-hidden /></button></td></> : <td />}
         </tr>)}</tbody></table></div>
@@ -68,17 +69,21 @@ function Section({ kind, setup }: { kind: "Upgrade" | "Downgrade"; setup: Setup 
   );
 }
 
-/* The two shares always add up to 100%, so staff only set one of them. */
+/* Staff set the marketing carrier's part. The operating carrier always gets the rest. */
+const rest = (mc: string) => {
+  const n = rateNumber(mc);
+  if (!Number.isFinite(n)) return "-";
+  if (isFlat(mc)) return "Rest of the base fare";
+  return n <= 100 ? `${Number((100 - n).toFixed(2))}%` : "-";
+};
+
 function Sharing({ setup }: { setup: Setup }) {
   const toast = useToast();
   const { busy, error, save } = useSave();
   const [saved, setSaved] = useState(setup.rows);
   const [rows, setRows] = useState(setup.rows);
-  const num = (v: string) => (v.trim() ? Number(v.replace("%", "")) : NaN);
-  const good = (n: number) => n >= 0 && n <= 100;
   const submit = () => save(async () => {
-    if (!rows.every((r) => good(num(r[1])))) throw new Error("Each share must be between 0% and 100%.");
-    const clean = rows.map(([cabin, mc, oc]) => [cabin, `${num(mc)}%`, oc]);
+    const clean = rows.map(([cabin, mc]) => [cabin, checkRate(mc, cabin), rest(mc)]);
     await api.put(`/settings/${setup.id}`, { rows: clean });
     setRows(clean); setSaved(clean); toast("Fare sharing saved.");
   });
@@ -86,7 +91,7 @@ function Sharing({ setup }: { setup: Setup }) {
     <Card className="bg-[#fafbfc] p-6"><h2 className="text-base font-semibold">Same Cabin Fare Sharing</h2><p className="mt-1 text-[13px] text-muted">How the base fare is split when a passenger moves to a partner airline in the same cabin</p>
       <div className="relative mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead><tr className="border-b border-line">{["Cabin", "Marketing Carrier (MC)", "Operating Carrier (OC)"].map((h) => <th key={h} className="w-1/4 py-3 pr-5 font-medium text-ink-2">{h}</th>)}<th aria-hidden /></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={r[0]} className="border-b border-line/70"><td className="py-2.5 pr-5">{r[0]}</td>
-          <td className="py-2.5 pr-5"><input aria-label={`Marketing carrier share, ${r[0]}`} value={r[1]} onChange={(e) => { const n = num(e.target.value); setRows(rows.map((x, k) => (k === i ? [x[0], e.target.value, good(n) ? `${Number((100 - n).toFixed(2))}%` : "-"] : x))); }} className="h-10 w-full max-w-44 rounded-lg border border-[#d9dde1] bg-white px-3 focus:border-brand focus:outline-none" /></td>
+          <td className="py-2.5 pr-5"><Rate label={`Marketing carrier share, ${r[0]}`} value={r[1]} onChange={(v) => setRows(rows.map((x, k) => (k === i ? [x[0], v, rest(v)] : x)))} className="h-10! max-w-44" /></td>
           <td className="py-2.5 pr-5 font-medium">{r[2]}</td><td /></tr>)}</tbody></table></div>
       <FormError>{error}</FormError>
       <div className="mt-6 flex justify-end gap-3"><Button onClick={() => setRows(saved)}>Cancel</Button><Button look="primary" busy={busy} onClick={submit}>Save Changes</Button></div>
@@ -99,7 +104,7 @@ export default function UpgradeSetup() {
   const get = (id: string) => data?.find((s) => s.id === id);
   return (
     <>
-      <PageHeader title="Upgrade and Downgrade Setup" sub="Passenger Fee Sharing"><BackLink to="/policies" /></PageHeader>
+      <PageHeader title="Upgrade and Downgrade Setup" sub={`Passenger fee sharing. Set each fare as a percentage (%) or a flat amount (${SYMBOL}).`}><BackLink to="/policies" /></PageHeader>
       {data ? <div className="space-y-6"><Sharing setup={get("sharing")!} /><Section kind="Upgrade" setup={get("upgrade")!} /><Section kind="Downgrade" setup={get("downgrade")!} /></div> : <Loading error={error} retry={reload} />}
     </>
   );
