@@ -109,3 +109,17 @@
     transform: translate(var(--from)) rotate(38deg);
   }
 }
+
+/* The rings behind the closing section open out from the centre, block by block. */
+@media (prefers-reduced-motion: no-preference) {
+  .rings path {
+    opacity: 0;
+    transform: rotate(-24deg) scale(0.86);
+    transform-origin: 470px 587px;
+    transition: opacity 0.5s, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .seen .rings path {
+    opacity: 1;
+    transform: none;
+  }
+}
