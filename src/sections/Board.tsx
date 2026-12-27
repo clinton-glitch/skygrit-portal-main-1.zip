@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, TriangleAlert } from "lucide-react";
 import Flaps from "../components/Flaps";
-import { calm, useMotion } from "../lib/motion";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { calm } from "../lib/motion";
 
 const others = [
   ["08:45", "SG-118", "ACCRA", "ACC"],
@@ -18,6 +16,9 @@ const steps = [
   { time: "10:00", flight: "SG-405", status: "REBOOKED", tone: "text-[#5fdccd]", note: "They accept a new flight: SG-405, tomorrow at 10:00." },
 ];
 const LAST = steps.length - 1;
+
+/* How long the board rests on the last step before it runs again, in minutes. */
+const REPEAT_MINUTES = 2;
 
 type RowProps = { time: string; flight: string; city: string; code: string; status: string; tone?: string };
 function Row({ time, flight, city, code, status, tone }: RowProps) {
@@ -35,58 +36,42 @@ function Row({ time, flight, city, code, status, tone }: RowProps) {
 }
 
 export default function Board() {
-  const [step, setStep] = useState(0);
-  const [running, setRunning] = useState(false);
-  const begun = useRef(false);
+  /* People who ask for less motion see the finished board, standing still. */
+  const [step, setStep] = useState(() => (calm() ? LAST : 0));
+  const [seen, setSeen] = useState(false);
+  const board = useRef<HTMLDivElement>(null);
+
+  /* It only runs while someone can see it, and starts again when they come back to it. */
+  useEffect(() => {
+    if (!board.current || calm()) return;
+    let visible = false;
+    const watch = new IntersectionObserver(([e]) => {
+      if (e.intersectionRatio >= 0.5) {
+        setSeen(true);
+        if (!visible) setStep((s) => (s === LAST ? 0 : s));
+        visible = true;
+      }
+      else if (!e.isIntersecting) { setSeen(false); visible = false; }
+    }, { threshold: [0, 0.5] });
+    watch.observe(board.current);
+    return () => watch.disconnect();
+  }, []);
 
   useEffect(() => {
-    if (!running) return;
-    const t = setTimeout(() => {
-      setStep(step + 1);
-      if (step + 1 === LAST) setRunning(false);
-    }, step === 0 ? 500 : 2300);
+    if (!seen) return;
+    const wait = step === LAST ? REPEAT_MINUTES * 60_000 : step === 0 ? 1200 : 2300;
+    const t = setTimeout(() => setStep(step === LAST ? 0 : step + 1), wait);
     return () => clearTimeout(t);
-  }, [running, step]);
-
-  function start() {
-    if (running) return;
-    begun.current = true;
-    if (calm()) { setStep(step === LAST ? 0 : step + 1); return; }
-    setStep(0);
-    setRunning(true);
-  }
-
-  /* It plays by itself once, the first time the board is in view. */
-  const root = useMotion<HTMLElement>((el) => {
-    ScrollTrigger.create({
-      trigger: el.querySelector("table"),
-      start: "top 65%",
-      once: true,
-      onEnter: () => { if (!begun.current) start(); },
-    });
-  });
+  }, [seen, step]);
 
   const now = steps[step];
   return (
-    <section ref={root} id="see-it" className="bg-navy pb-[clamp(5rem,8vw,9.375rem)] pt-16 lg:pt-24">
+    <section id="see-it" className="bg-navy pb-[clamp(5rem,8vw,9.375rem)] pt-16 lg:pt-24">
       <div className="wrap">
-        <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
-          <div>
-            <h2 className="text-h1 text-white">Cancel a flight. See what happens.</h2>
-            <p className="mt-4 text-lead text-blue-10">An example morning in Lagos, with Skygrit switched on.</p>
-          </div>
-          <button
-            type="button"
-            onClick={start}
-            aria-disabled={running}
-            className="inline-flex min-h-14 shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-lg bg-white px-7 text-label text-navy transition-colors duration-200 hover:bg-blue-10 aria-disabled:cursor-default aria-disabled:bg-blue-20"
-          >
-            {running ? null : step === LAST ? <RotateCcw className="size-5" aria-hidden /> : <TriangleAlert className="size-5" aria-hidden />}
-            {running ? "Watch the board" : step === LAST ? "Run it again" : "Cancel SG-402"}
-          </button>
-        </div>
+        <h2 className="text-h1 text-white">A flight is cancelled. Watch what happens.</h2>
+        <p className="mt-4 text-lead text-blue-10">An example morning in Lagos, with Skygrit switched on.</p>
 
-        <div className="board mt-10 rounded-[20px] bg-blue-90 p-3 pt-4 sm:p-8 lg:mt-14 lg:p-11">
+        <div ref={board} className="board mt-10 rounded-[20px] bg-blue-90 p-3 pt-4 sm:p-8 lg:mt-14 lg:p-11">
           <table className="w-full text-left">
             <caption className="sr-only">Example departures from Lagos</caption>
             <thead>
@@ -112,7 +97,7 @@ export default function Board() {
                 </span>
               ))}
             </div>
-            <p role="status" className="mt-5 min-h-[3.2em] text-lead text-white sm:min-h-[1.6em]">{now.note}</p>
+            <p className="mt-5 min-h-[3.2em] text-lead text-white sm:min-h-[1.6em]">{now.note}</p>
           </div>
         </div>
       </div>
