@@ -2,13 +2,13 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useToast } from "../components/toast";
 import { BackLink, Button, Card, FormError, Loading, PageHeader, PlainSelect } from "../components/ui";
+import { PARTNERS } from "../data/partners";
 import { api } from "../lib/api";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
 
 interface Setup { id: string; rows: string[][] }
 const CABINS = ["Economy Class", "Business Class", "First Class"];
-const PARTNERS = ["Air Peace", "Ibom Air", "ValueJet"];
 
 /* Cabins above this one. An upgrade can only go to one of these. */
 const above = (cabin: string) => (cabin ? CABINS.slice(CABINS.indexOf(cabin) + 1) : CABINS.slice(1));

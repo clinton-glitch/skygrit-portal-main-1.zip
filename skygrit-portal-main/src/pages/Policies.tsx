@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, EllipsisVertical, Info as InfoIcon, Pencil, Plus } from "lucide-react";
+import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, EllipsisVertical, Info as InfoIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { useToast } from "../components/toast";
 import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Input, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
+import { PARTNERS } from "../data/partners";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { CARE_TYPES } from "../data/careRules";
 import { api } from "../lib/api";
@@ -96,19 +97,39 @@ function Refund({ p, set }: { p: Policy; set: (p: Policy) => void }) {
 
 /* MC is the marketing carrier that sold the ticket. OC is the operating carrier that flies the passenger. */
 const DIRECTIONS = [
-  { key: "inbound", title: "Inbound Request", who: "Requesting Airline (MC)", text: "Requests coming to us from other airlines. We fly their passengers, and this is the part of each charge we receive." },
-  { key: "outbound", title: "Outbound Request", who: "Receiving Airline (OC)", text: "Requests from us to other airlines in the network. They fly our passengers, and this is the part of each charge they receive." },
+  { key: "inbound", title: "Inbound Request", add: "Add Inbound", who: "Requesting Airline (MC)", text: "Requests coming to us from other airlines. We fly their passengers, and this is the part of each charge we receive." },
+  { key: "outbound", title: "Outbound Request", add: "Add Outbound", who: "Receiving Airline (OC)", text: "Requests from us to other airlines in the network. They fly our passengers, and this is the part of each charge they receive." },
 ] as const;
 
+/* Checks both tables before saving, and writes "80" as "80%". The first five values are shares, the last two are hours. */
+function checkReprotection(all: Policy["reprotection"]): Policy["reprotection"] {
+  const tidy = (rows: Policy["reprotection"]["inbound"], title: string) => rows.map((r) => {
+    if (!r.partner) throw new Error(`${title}: please choose an airline for the new row, or remove it.`);
+    const where = `${title}, ${r.partner}`;
+    const nums = r.values.map((v) => (v.trim() ? Number(v.replace("%", "")) : NaN));
+    if (!nums.slice(0, 5).every((n) => n >= 0 && n <= 100)) throw new Error(`${where}: each charge must be between 0% and 100%.`);
+    if (!nums.slice(5).every((n) => n >= 0)) throw new Error(`${where}: please enter the minimum and maximum hours to flight.`);
+    if (nums[5] > nums[6]) throw new Error(`${where}: the minimum hours can't be more than the maximum.`);
+    return { ...r, values: nums.map((n, i) => (i < 5 ? `${n}%` : String(n))) };
+  });
+  return { inbound: tidy(all.inbound, "Inbound Request"), outbound: tidy(all.outbound, "Outbound Request") };
+}
+
 function Reprotection({ p, set }: { p: Policy; set: (p: Policy) => void }) {
+  const [added, setAdded] = useState("");
   const fees = ["Base Fare", "Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)", "Minimum Hour To Flight", "Maximum Hour To Flight"];
   return (
-    <div className="space-y-6">{DIRECTIONS.map(({ key, title, who, text }) => {
+    <div className="space-y-6">{DIRECTIONS.map(({ key, title, add, who, text }) => {
       const rows = p.reprotection[key];
-      const put = (i: number, patch: Partial<(typeof rows)[0]>) => set({ ...p, reprotection: { ...p.reprotection, [key]: swap(rows, i, { ...rows[i], ...patch }) } });
+      const setRows = (next: typeof rows) => set({ ...p, reprotection: { ...p.reprotection, [key]: next } });
+      const put = (i: number, patch: Partial<(typeof rows)[0]>) => setRows(swap(rows, i, { ...rows[i], ...patch }));
+      const name = (r: (typeof rows)[0]) => r.partner || "new airline";
       return (
-        <section key={key} aria-label={title} className="rounded-xl border border-line bg-[#fafbfc] pb-3"><h3 className="px-5 pt-4 text-xl font-medium">{title}</h3><p className="px-5 pt-1 pb-3 text-[13px] text-muted">{text}</p>
-          <Grid head={[who, ...fees, "Status"]}>{rows.map((r, i) => <tr key={i}><td><PlainSelect aria-label={`${title}, airline ${i + 1}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Air Peace", "Ibom Air", "ValueJet"]} taken={rows.filter((_, k) => k !== i).map((x) => x.partner)} value={r.partner} onChange={(e) => put(i, { partner: e.target.value })} /></td>{r.values.map((v, j) => <td key={j}><input aria-label={`${title}, ${fees[j]}, ${r.partner}`} className={box} value={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.value) })} /></td>)}<td><PlainSelect aria-label={`${title}, status, ${r.partner}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Approved", "Pending", "Declined"]} value={r.status} onChange={(e) => put(i, { status: e.target.value })} /></td></tr>)}</Grid>
+        <section key={key} aria-label={title} className="rounded-xl border border-line bg-[#fafbfc] pb-3"><div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3"><div className="min-w-0 flex-1 basis-64"><h3 className="text-xl font-medium">{title}</h3><p className="mt-1 text-[13px] text-muted">{text}</p></div>
+            <Button size="sm" look="blue" disabled={rows.length >= PARTNERS.length} onClick={() => { setAdded(`${key}-${rows.length}`); setRows([...rows, { partner: "", values: fees.map(() => ""), status: "Pending" }]); }}><Plus className="size-4" aria-hidden />{add}</Button></div>
+          <Grid head={[who, ...fees, "Status"]}>{rows.map((r, i) => <tr key={i}><td><span className="flex items-center gap-1"><PlainSelect autoFocus={added === `${key}-${i}`} aria-label={`${title}, airline ${i + 1}`} className="h-9! min-w-36 px-2.5! pr-8!" box="flex-1" placeholder="Select airline" options={PARTNERS} taken={rows.filter((_, k) => k !== i).map((x) => x.partner)} value={r.partner} onChange={(e) => put(i, { partner: e.target.value })} /><button type="button" aria-label={`Remove ${name(r)} from ${title}`} onClick={() => { setAdded(""); setRows(rows.filter((_, k) => k !== i)); }} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#8a9196] hover:bg-[#ffe1e1] hover:text-[#d32f2f]"><Trash2 className="size-4" aria-hidden /></button></span></td>{r.values.map((v, j) => <td key={j}><input aria-label={`${title}, ${fees[j]}, ${name(r)}`} placeholder={j < 5 ? "0%" : "0"} className={box} value={v} onChange={(e) => put(i, { values: swap(r.values, j, e.target.value) })} /></td>)}<td><PlainSelect aria-label={`${title}, status, ${name(r)}`} className="h-9! min-w-32 px-2.5! pr-8!" options={["Approved", "Pending", "Declined"]} value={r.status} onChange={(e) => put(i, { status: e.target.value })} /></td></tr>)}</Grid>
+          {rows.length > 0 && <p className="px-5 pt-3 text-[13px] text-muted 2xl:hidden">Scroll the table sideways for hours to flight and status</p>}
+          {rows.length === 0 && <p className="py-8 text-center text-muted">No airlines yet. Choose {add} to set one up.</p>}
         </section>
       );
     })}</div>
@@ -147,7 +168,7 @@ function Editor({ policy, onSaved }: { policy: Policy; onSaved: (p: Policy, m: s
   const { busy, error, save } = useSave();
   const dirty = JSON.stringify(p) !== JSON.stringify(policy);
   const props = { p, set };
-  const put = (body: Partial<Policy>, m: string) => save(async () => { const next = await api.put<Policy>(`/policies/${p.id}`, body); setEditing(false); setDetails(false); onSaved(next, m); });
+  const put = (body: Partial<Policy>, m: string) => save(async () => { const next = await api.put<Policy>(`/policies/${p.id}`, body.reprotection ? { ...body, reprotection: checkReprotection(body.reprotection) } : body); setEditing(false); setDetails(false); onSaved(next, m); });
   return (
     <Card className="min-w-0">
       <div className="flex h-14 items-center justify-between border-b border-line px-6"><h2 className="font-semibold">Policy Details</h2>
