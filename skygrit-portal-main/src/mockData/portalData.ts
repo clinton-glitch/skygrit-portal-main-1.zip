@@ -1,4 +1,5 @@
 /* Sample data from the Figma file. Replace it with real data when the backend is ready. */
+import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import type { Activity, AuditEntry, Channel, Client, Delivery, Field, Policy, RequestDetail, RequestRow, Role, Section, Setting, Status, Template, Trigger, Unit, User } from "../types";
 
 export const currentStaff = { name: "Arike Motunde", first: "Arike", initials: "AM", role: "Admin Officer" };
@@ -207,8 +208,6 @@ function seedRequests() {
 const CLASSES = ["Yanky", "Mike", "X-Ray", "India", "Nancy", "Bravo"];
 export function seedPolicy(id: string, name: string, status: Policy["status"], summary: string, policyName: string): Policy {
   const on = [true, false, true, false, true, true, true, true, true, true, false, false, true];
-  const cats: [string, string[]][] = [["Ticket sales (booking source)", ["Direct sale from airline", "Indirect sales (OTAs, Agencies)"]], ["Refund Ticket Type", ["Refundable", "Non-refundable"]],
-    ["Trip", ["One-Way", "Round-trip", "Multi-city"]], ["Passenger Type", ["Adult", "Child", "Infant"]], ["Waiver", ["Waiver"]], ["Ticket Type", ["Group", "Individual"]]];
   let k = 0;
   const refundRows: [string, string[]][] = [["Refund Timeline", Array(6).fill("14 days")], ["Min Hour To Flight", ["2", "0", "0", "0", "0", "2"]], ["Max Hour To Flight", ["7", "0", "0", "0", "0", "0"]],
     ["Base Fare", ["50%", "30%", "30%", "30%", "30%", "30%"]], ["Taxes & Govt. Fees", Array(6).fill("0%")], ["Fuel Surcharge", Array(6).fill("0%")], ["Airport Service Fees", Array(6).fill("0%")],
@@ -216,7 +215,7 @@ export function seedPolicy(id: string, name: string, status: Policy["status"], s
   const refund: Policy["refund"] = {};
   for (const reason of ["No Show", "Delay", "Personal", "Missed Flight"]) refund[reason] = refundRows.map(([label, values]) => ({ label, values: [...values] }));
   return { id, name, status, summary, updated: "2023-10-15", policyName, description: summary, cabin: name, client: "All", classes: [...CLASSES],
-    matrix: cats.map(([category, subs]) => ({ category, rows: subs.map((label) => { const v = on[k++]; return { label, values: Array(6).fill(v) }; }) })),
+    matrix: Object.entries(POLICY_CATEGORIES).map(([category, subs]) => ({ category, rows: subs.map((label) => { const v = on[k++]; return { label, values: Array(6).fill(v) }; }) })),
     refund,
     reprotection: ([["Air Peace", ["80%", "0%", "100%", "100%", "0%", "1", "2"], "Declined"], ["Ibom Air", ["60%", "0%", "80%", "100%", "0%", "1", "2"], "Approved"], ["ValueJet", ["70%", "0%", "90%", "100%", "0%", "1", "2"], "Pending"]] as [string, string[], string][]).map(([partner, values, st]) => ({ partner, values, status: st })),
     compensation: { rows: ([["2 - 3 hours", ["₦5,000", "₦7,500", "₦10,000", "₦15,000", "₦20,000", "₦30,000"]], ["3 - 4 hours", ["₦10,000", "₦15,000", "₦20,000", "₦20,000", "₦20,000", "₦30,000"]],

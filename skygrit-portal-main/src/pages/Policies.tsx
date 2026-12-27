@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, EllipsisVertical, Info as InfoIcon, Pencil, Plus } from "lucide-react";
 import { useToast } from "../components/toast";
 import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Input, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
+import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { api } from "../lib/api";
 import { downloadCsv } from "../lib/format";
 import { slug, useTab } from "../lib/tabs";
@@ -41,12 +42,14 @@ function Matrix({ p, set, editing, setEditing }: { p: Policy; set: (p: Policy) =
     set({ ...p, classes: p.classes.filter((_, j) => j !== i), matrix: p.matrix.map((c) => ({ ...c, rows: c.rows.map(cut) })), refund: Object.fromEntries(Object.entries(p.refund).map(([k, rows]) => [k, rows.map(cut)])), compensation: { ...p.compensation, rows: p.compensation.rows.map(cut) } });
     setDropClass(null);
   };
+  /* Sub-categories are predefined, so staff choose one the matrix doesn't have yet. */
+  const subs = POLICY_CATEGORIES[category] ?? [];
+  const taken = p.matrix.find((c) => c.category === category)?.rows.map((r) => r.label) ?? [];
+  const full = !!category && subs.every((s) => taken.includes(s));
   const addSub = (e: FormEvent) => {
     e.preventDefault();
-    const c = p.matrix.find((x) => x.category === category);
-    if (!c) return setError("Please select a category.");
-    if (c.rows.some((r) => r.label.toLowerCase() === name.trim().toLowerCase())) return setError("That sub-category already exists.");
-    set({ ...p, matrix: p.matrix.map((x) => (x === c ? { ...x, rows: [...x.rows, { label: name.trim(), values: p.classes.map(() => false) }] } : x)) });
+    const order = (r: { label: string }) => subs.indexOf(r.label);
+    set({ ...p, matrix: p.matrix.map((c) => (c.category === category ? { ...c, rows: [...c.rows, { label: name, values: p.classes.map(() => false) }].sort((a, b) => order(a) - order(b)) } : c)) });
     close();
   };
 
@@ -69,7 +72,7 @@ function Matrix({ p, set, editing, setEditing }: { p: Policy; set: (p: Policy) =
       </div>
       {editing && <p className="mt-3 text-[13px] text-muted">Point at a row to remove it</p>}
       {modal === "class" && <Modal title="Add Ticket Class" onClose={close}><form onSubmit={addClass}><Input label="Ticket Class Name" placeholder="Enter class name" required value={name} onChange={(e) => setName(e.target.value)} hint="This will be displayed as a column in the policy matrix." /><FormError>{error}</FormError><ModalActions onCancel={close}><Button type="submit" look="primary" size="lg">Add Ticket Class</Button></ModalActions></form></Modal>}
-      {modal === "sub" && <Modal title="Add Sub-Category" onClose={close}><form onSubmit={addSub} className="space-y-5"><Select label="Category" placeholder="Select category" required options={p.matrix.map((c) => c.category)} value={category} onChange={(e) => setCategory(e.target.value)} /><Input label="Sub Category Name" placeholder="Enter sub-category name" required value={name} onChange={(e) => setName(e.target.value)} hint="This will be added to the selected category" /><FormError>{error}</FormError><ModalActions onCancel={close}><Button type="submit" look="primary" size="lg">Add Sub-Category</Button></ModalActions></form></Modal>}
+      {modal === "sub" && <Modal title="Add Sub-Category" onClose={close}><form onSubmit={addSub} className="space-y-5"><Select label="Category" placeholder="Select category" required options={p.matrix.map((c) => c.category)} value={category} onChange={(e) => { setCategory(e.target.value); setName(""); }} /><Select label="Sub-Category Name" placeholder={category ? "Select sub-category" : "Select a category first"} required disabled={!category} options={subs} taken={taken} value={name} onChange={(e) => setName(e.target.value)} hint={full ? "All of these are already in the matrix. Remove one from the table to add it again." : "This will be added to the selected category"} /><ModalActions onCancel={close}><Button type="submit" look="primary" size="lg" disabled={!name}>Add Sub-Category</Button></ModalActions></form></Modal>}
       {dropClass !== null && <Confirm title="Remove Ticket Class" text={`Are you sure you want to remove the ticket class ${p.classes[dropClass].toUpperCase()} from ${p.policyName}? Its refund and compensation values go with it.`} action="Remove" onClose={() => setDropClass(null)} onConfirm={removeClass} />}
     </div>
   );

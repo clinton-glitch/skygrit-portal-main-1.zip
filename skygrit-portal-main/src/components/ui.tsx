@@ -87,13 +87,13 @@ export const Input = ({ label, hint, className, ...rest }: InputProps) => <Label
 type AreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string };
 export const TextArea = ({ label, className, rows = 4, ...rest }: AreaProps) => <Labeled label={label} required={rest.required}>{(id) => <textarea id={id} rows={rows} className={cx(fieldClass, "py-3", className)} {...rest} />}</Labeled>;
 
-type PlainSelectProps = SelectHTMLAttributes<HTMLSelectElement> & { options: string[]; placeholder?: string; box?: string };
-export function PlainSelect({ options, placeholder, className, box, ...rest }: PlainSelectProps) {
+type PlainSelectProps = SelectHTMLAttributes<HTMLSelectElement> & { options: string[]; taken?: string[]; placeholder?: string; box?: string };
+export function PlainSelect({ options, taken = [], placeholder, className, box, ...rest }: PlainSelectProps) {
   return (
     <span className={cx("relative block", box)}>
       <select className={cx(fieldClass, "h-12 appearance-none pr-10", !rest.value && "text-[#7a8287]", className)} {...rest}>
         {placeholder !== undefined && <option value="" disabled>{placeholder}</option>}
-        {options.map((o) => <option key={o} value={o} className="text-ink">{o}</option>)}
+        {options.map((o) => { const used = taken.includes(o); return <option key={o} value={o} disabled={used} className={used ? "text-[#7a8287]" : "text-ink"}>{used ? `${o} (already added)` : o}</option>; })}
       </select>
       <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-2" aria-hidden />
     </span>
