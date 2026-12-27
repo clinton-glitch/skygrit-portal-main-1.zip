@@ -45,7 +45,7 @@ export default function Apps() {
         <div className="text-center">
           <h2 className="text-h1 text-white">Two apps that share one record</h2>
           <p className="mx-auto mt-5 max-w-[760px] text-lead text-blue-10">
-            What a passenger asks for on their phone or laptop appears in your
+            What a passenger asks for on their digital devices appears in your
             team’s queue.
           </p>
         </div>
