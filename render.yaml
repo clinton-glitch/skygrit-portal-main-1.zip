@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: skygrit-portal
+    runtime: static
+    repo: https://github.com/clinton-glitch/skygrit-portal-main-1.zip
+    branch: main
+    rootDir: skygrit-portal-main
+    buildCommand: npm ci && npm run build && cp dist/index.html dist/404.html
+    staticPublishPath: dist
+    autoDeployTrigger: commit
+    # Every address opens the app, so links like /login work directly.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
