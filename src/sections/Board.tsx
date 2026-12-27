@@ -69,7 +69,6 @@ export default function Board() {
     <section id="see-it" className="bg-navy pb-[clamp(5rem,8vw,9.375rem)] pt-16 lg:pt-24">
       <div className="wrap">
         <h2 className="text-h1 text-white">A flight is cancelled. Watch what happens.</h2>
-        <p className="mt-4 text-lead text-blue-10">An example morning in Lagos, with Skygrit switched on.</p>
 
         <div ref={board} className="board mt-10 rounded-[20px] bg-blue-90 p-3 pt-4 sm:p-8 lg:mt-14 lg:p-11">
           <table className="w-full text-left">
