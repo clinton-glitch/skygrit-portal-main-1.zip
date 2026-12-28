@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { ARRANGE, HANDLERS, HANDLER_LIST, checkArranged, fieldsFor, showArranged } from "../data/arrangements";
 import type { Arranged } from "../data/arrangements";
 import { api } from "../lib/api";
+import { useList, withCurrent } from "../lib/useList";
 import { useSave } from "../lib/useSave";
 import type { RequestDetail } from "../types";
 import { Button, Card, CardTitle, FormError, Info, Input, Modal, ModalActions, Select, TextArea } from "./ui";
@@ -28,12 +29,13 @@ export function StartModal({ request: r, onClose, onDone }: Props) {
 }
 
 function ArrangeFields({ type, value, onChange }: { type: string; value: Arranged; onChange: (f: Arranged) => void }) {
+  const { active: cabins } = useList("Cabin Types");
   return (
     <div className="grid gap-5 sm:grid-cols-2">{fieldsFor(type, value).map((x) => {
       const label = x.optional ? `${x.label} (optional)` : x.label;
       const shared = { label, required: !x.optional, hint: x.hint, value: value[x.key] ?? "" };
       const put = (v: string) => onChange({ ...value, [x.key]: v });
-      return x.options ? <Select key={x.key} {...shared} placeholder="Select" options={x.options} onChange={(e) => put(e.target.value)} />
+      return x.options ? <Select key={x.key} {...shared} placeholder="Select" options={x.key === "cabin" ? withCurrent(cabins, shared.value) : x.options} onChange={(e) => put(e.target.value)} />
         : <Input key={x.key} {...shared} type={x.type === "money" ? "number" : x.type ?? "text"} min={x.type === "money" ? 0 : x.type === "number" ? 1 : undefined} maxLength={x.max} onChange={(e) => put(e.target.value)} />;
     })}</div>
   );

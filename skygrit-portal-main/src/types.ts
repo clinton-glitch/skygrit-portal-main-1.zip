@@ -39,7 +39,8 @@ export interface Passenger {
   /* Domestic, International or Regional, and the client booked under. Empty when the airline didn't say. Together with the cabin they decide the policy. */
   flightType: string; clientId: string;
 }
-export interface ListItem { id: string; list: string; label: string; code: string; active: boolean }
+/* order is the place in the list, starting at 1. For cabin types a higher number is a higher cabin. */
+export interface ListItem { id: string; list: string; label: string; code: string; active: boolean; order: number }
 export interface Role { id: string; name: string; permissions: Record<string, string[]> }
 export interface Template {
   id: string; name: string; status: "Published" | "Draft"; sent: number; updated: string; category: string; client: string; channels: string[]; subject: string; body: string;

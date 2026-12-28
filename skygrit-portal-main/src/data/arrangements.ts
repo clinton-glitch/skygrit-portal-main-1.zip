@@ -8,7 +8,7 @@ const flight = (airlines: string[]): ArrangeField[] => [
   { key: "airline", label: "Airline", options: airlines }, { key: "flight", label: "Flight Number", max: 8 },
   { key: "from", label: "From", hint: "3-letter airport code", max: 3 }, { key: "to", label: "To", hint: "3-letter airport code", max: 3 },
   { key: "departs", label: "Departs", type: "datetime-local" }, { key: "arrives", label: "Arrives", type: "datetime-local" },
-  { key: "cabin", label: "Cabin", options: ["Economy", "Premium Economy", "Business", "First"] }, { key: "seat", label: "Seat", optional: true, max: 4 },
+  { key: "cabin", label: "Cabin", options: [] /* from Settings, Lists */ }, { key: "seat", label: "Seat", optional: true, max: 4 },
 ];
 const payment: ArrangeField[] = [
   { key: "method", label: "Payment Method", options: ["Bank transfer", "Original card", "Travel voucher"] },

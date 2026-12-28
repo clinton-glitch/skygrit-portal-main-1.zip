@@ -5,7 +5,7 @@ import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, Ellipsi
 import CabinChanges from "../components/CabinChanges";
 import Rate from "../components/Rate";
 import { useToast } from "../components/toast";
-import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Input, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
+import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
 import { PARTNERS } from "../data/partners";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { CARE_TYPES } from "../data/careRules";
@@ -16,6 +16,7 @@ import { downloadCsv } from "../lib/format";
 import { SYMBOL, checkRate } from "../lib/rate";
 import { slug, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
+import { useList } from "../lib/useList";
 import { useSave } from "../lib/useSave";
 import type { Client, Policy } from "../types";
 
@@ -34,6 +35,7 @@ const Grid = ({ head, children }: { head: ReactNode[]; children: ReactNode }) =>
 );
 
 function Matrix({ p, set, editing, setEditing }: { p: Policy; set: (p: Policy) => void; editing: boolean; setEditing: (v: boolean) => void }) {
+  const { active: classes } = useList("Ticket Classes");
   const [modal, setModal] = useState<"class" | "sub" | null>(null);
   const [dropClass, setDropClass] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -82,7 +84,7 @@ function Matrix({ p, set, editing, setEditing }: { p: Policy; set: (p: Policy) =
         </Grid>
       </div>
       {editing && <p className="mt-3 text-[13px] text-muted">Point at a row to remove it</p>}
-      {modal === "class" && <Modal title="Add Ticket Class" onClose={close}><form onSubmit={addClass}><Input label="Ticket Class Name" placeholder="Enter class name" required value={name} onChange={(e) => setName(e.target.value)} hint="This will be displayed as a column in the policy matrix." /><FormError>{error}</FormError><ModalActions onCancel={close}><Button type="submit" look="primary" size="lg">Add Ticket Class</Button></ModalActions></form></Modal>}
+      {modal === "class" && <Modal title="Add Ticket Class" onClose={close}><form onSubmit={addClass}><Select label="Ticket Class" placeholder="Select ticket class" required options={classes} taken={p.classes} value={name} onChange={(e) => setName(e.target.value)} hint={classes.every((c) => p.classes.includes(c)) ? "All of your ticket classes are already in the matrix. Add new ones in Settings, Lists." : "This will be a column in the policy matrix. The choices come from Settings, Lists."} /><FormError>{error}</FormError><ModalActions onCancel={close}><Button type="submit" look="primary" size="lg" disabled={!name}>Add Ticket Class</Button></ModalActions></form></Modal>}
       {modal === "sub" && <Modal title="Add Sub-Category" onClose={close}><form onSubmit={addSub} className="space-y-5"><Select label="Category" placeholder="Select category" required options={p.matrix.map((c) => c.category)} value={category} onChange={(e) => { setCategory(e.target.value); setName(""); }} /><Select label="Sub-Category Name" placeholder={category ? "Select sub-category" : "Select a category first"} required disabled={!category} options={subs} taken={taken} value={name} onChange={(e) => setName(e.target.value)} hint={full ? "All of these are already in the matrix. Remove one from the table to add it again." : "This will be added to the selected category"} /><ModalActions onCancel={close}><Button type="submit" look="primary" size="lg" disabled={!name}>Add Sub-Category</Button></ModalActions></form></Modal>}
       {dropClass !== null && <Confirm title="Remove Ticket Class" text={`Are you sure you want to remove the ticket class ${p.classes[dropClass].toUpperCase()} from ${p.policyName}? Its refund and compensation values go with it.`} action="Remove" onClose={() => setDropClass(null)} onConfirm={removeClass} />}
     </div>
@@ -90,13 +92,20 @@ function Matrix({ p, set, editing, setEditing }: { p: Policy; set: (p: Policy) =
 }
 
 function Refund({ p, set }: { p: Policy; set: (p: Policy) => void }) {
-  const [reason, setReason] = useTab(Object.keys(p.refund), `/policies/${p.id}/refund`);
-  const rows = p.refund[reason];
+  const { all: list } = useList("Refund Reasons");
+  /* Every reason that can be chosen now, plus any this policy already uses. */
+  const reasons = list ? [...list.filter((x) => x.active || p.refund[x.label]).map((x) => x.label), ...Object.keys(p.refund).filter((k) => !list.some((x) => x.label === k))] : Object.keys(p.refund);
+  const [reason, setReason] = useTab(reasons, `/policies/${p.id}/refund`);
+  const rows = p.refund[reason] ?? [];
+  const known = list?.find((x) => x.label === reason);
+  /* A new reason starts at nothing refunded, so staff decide what it pays. */
+  const start = () => set({ ...p, refund: { ...p.refund, [reason]: ["Refund Timeline", ...FEES.slice(0, 5), "Penalty Fee"].map((label) => ({ label, values: p.classes.map(() => (label === "Refund Timeline" ? "7 days" : "0%")) })) } });
   const put = (i: number, j: number, v: string) => set({ ...p, refund: { ...p.refund, [reason]: swap(rows, i, { ...rows[i], values: swap(rows[i].values, j, v) }) } });
   return (
-    <div className="rounded-xl border border-line bg-[#fafbfc]"><h3 className="px-5 pt-4 text-xl font-medium">Refund Policy</h3><p className="px-5 pt-1 text-[13px] text-muted">Set each charge as a percentage of what was paid (%) or a flat amount ({SYMBOL}).</p><Tabs small items={Object.keys(p.refund)} value={reason} onChange={setReason} />
-      {reason === "Flight Cancellation by Airline" && <div className="mx-4 mt-4"><Rule>There is no eligibility check for this reason. The system only confirms that the airline cancelled the flight.</Rule></div>}
-      <div className="m-4 rounded-lg bg-white"><Grid head={["Sub-Categories", ...p.classes]}>{rows.map((r, i) => <tr key={r.label}><td className="min-w-48 font-medium">{r.label}</td>{r.values.map((v, j) => <td key={j}>{r.label === "Refund Timeline" ? <PlainSelect aria-label={`${r.label}, ${p.classes[j]}`} className="h-9! min-w-24 px-2.5! pr-8!" options={[...new Set([...TIMELINES, v])]} value={v} onChange={(e) => put(i, j, e.target.value)} /> : isTime(r.label) ? <input aria-label={`${r.label}, ${p.classes[j]}`} className={box} value={v} onChange={(e) => put(i, j, e.target.value)} /> : <Rate label={`${r.label}, ${p.classes[j]}`} value={v} onChange={(x) => put(i, j, x)} />}</td>)}</tr>)}</Grid></div>
+    <div className="rounded-xl border border-line bg-[#fafbfc]"><h3 className="px-5 pt-4 text-xl font-medium">Refund Policy</h3><p className="px-5 pt-1 text-[13px] text-muted">Set each charge as a percentage of what was paid (%) or a flat amount ({SYMBOL}).</p><Tabs small items={reasons} value={reason} onChange={setReason} />
+      {known?.code === "FLIGHT_CANCELLED" && <div className="mx-4 mt-4"><Rule>There is no eligibility check for this reason. The system only confirms that the airline cancelled the flight.</Rule></div>}
+      {known && !known.active && <div className="mx-4 mt-4"><Rule>This reason is switched off in Settings, so passengers can't choose it.</Rule></div>}
+      {!rows.length ? <div className="m-4 rounded-lg bg-white px-6 py-10 text-center"><p className="font-semibold">No refund set for this reason</p><p className="mx-auto mt-1 mb-5 max-w-md text-muted">Passengers on this policy won't see "{reason}" until you set what it pays.</p><Button size="sm" look="blue" onClick={start}><Plus className="size-4" aria-hidden />Set Refund</Button></div> : <div className="m-4 rounded-lg bg-white"><Grid head={["Sub-Categories", ...p.classes]}>{rows.map((r, i) => <tr key={r.label}><td className="min-w-48 font-medium">{r.label}</td>{r.values.map((v, j) => <td key={j}>{r.label === "Refund Timeline" ? <PlainSelect aria-label={`${r.label}, ${p.classes[j]}`} className="h-9! min-w-24 px-2.5! pr-8!" options={[...new Set([...TIMELINES, v])]} value={v} onChange={(e) => put(i, j, e.target.value)} /> : isTime(r.label) ? <input aria-label={`${r.label}, ${p.classes[j]}`} className={box} value={v} onChange={(e) => put(i, j, e.target.value)} /> : <Rate label={`${r.label}, ${p.classes[j]}`} value={v} onChange={(x) => put(i, j, x)} />}</td>)}</tr>)}</Grid></div>}
     </div>
   );
 }
@@ -252,6 +261,8 @@ export function NewPolicy() {
   const toast = useToast();
   const { data: clients } = useData<Client[]>("/clients");
   const { data: policies } = useData<Policy[]>("/policies");
+  const { active: cabins } = useList("Cabin Types");
+  const { active: classes } = useList("Ticket Classes");
   const { busy, error, save } = useSave();
   const [f, setF] = useState({ route: "", cabin: "", client: "", description: "" });
   const names = [...new Set((clients ?? []).map((c) => c.name))].sort((a, b) => Number(isGeneral(b)) - Number(isGeneral(a)));
@@ -266,7 +277,7 @@ export function NewPolicy() {
       <h2 className="mb-4 text-xl font-semibold">Create New Policy</h2>
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,966px)_minmax(260px,1fr)] 2xl:gap-[72px]">
         <Card className="p-6"><form onSubmit={submit} className="space-y-6">
-          <div className="grid gap-5 sm:grid-cols-2"><Select label="Route" placeholder="Select" required options={ROUTES} value={f.route} onChange={(e) => setF({ ...f, route: e.target.value })} /><Select label="Cabin Type" placeholder="Select" required options={["Economy", "Business Class", "First Class"]} value={f.cabin} onChange={(e) => setF({ ...f, cabin: e.target.value })} /></div>
+          <div className="grid gap-5 sm:grid-cols-2"><Select label="Route" placeholder="Select" required options={ROUTES} value={f.route} onChange={(e) => setF({ ...f, route: e.target.value })} /><Select label="Cabin Type" placeholder="Select" required options={cabins} value={f.cabin} onChange={(e) => setF({ ...f, cabin: e.target.value })} /></div>
           <Select label="Client" placeholder="Select" required options={names} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} hint={!f.client ? "These come from Client Management. General clients cover everyone of one kind." : isGeneral(f.client) ? "General client: lower priority. A policy for a specific client is used first." : "Specific client: higher priority. It is used before any general policy."} />
           <div className="rounded-lg bg-brand-soft px-5 py-4" aria-live="polite"><p className="text-[13px] text-ink-2">Policy name (created for you)</p><p className="mt-1 font-semibold break-words">{name || <span className="font-normal text-muted">Choose a route, cabin type and client</span>}</p></div>
           <TextArea label="Description" placeholder="Enter policy description" rows={6} required value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
@@ -274,7 +285,7 @@ export function NewPolicy() {
           <div className="flex gap-3"><ButtonLink to="/policies">Cancel</ButtonLink><Button type="submit" look="primary" busy={busy}>Create Policy</Button></div>
         </form></Card>
         <aside className="rounded-xl bg-brand-soft p-5"><h3 className="text-base font-semibold">Policy Template</h3><p className="mt-1.5 mb-4 text-[13px]">Download and upload policy template</p>
-          <Button className="w-full" onClick={() => downloadCsv("policy-template", ["Category", "Sub-Category", "Yanky", "Mike", "X-Ray", "India", "Nancy", "Bravo"], [["Trip", "One-Way", "Yes", "Yes", "No", "No", "No", "No"]])}>Download Template<Download className="size-4" aria-hidden /></Button>
+          <Button className="w-full" onClick={() => downloadCsv("policy-template", ["Category", "Sub-Category", ...classes], [["Trip", "One-Way", ...classes.map((_, i) => (i < 2 ? "Yes" : "No"))]])}>Download Template<Download className="size-4" aria-hidden /></Button>
           <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }} className="mt-4 block rounded-lg border border-dashed border-brand/60 px-4 py-7 text-center text-[13px] has-focus-visible:outline-2 has-focus-visible:outline-brand"><input type="file" className="sr-only" accept=".svg,.png,.jpg,.jpeg,.pdf,.csv" onChange={(e) => pick(e.target.files?.[0])} /><strong className="font-semibold text-brand">{file ? "Choose another file" : "Click to upload"}</strong>{!file && " or drag and drop"}<span className="mt-1.5 block">{file || "SVG, PNG, JPG, PDF or CSV"}</span></label>
           {bad && <p role="alert" className="mt-3 text-[13px] text-[#b3261e]">{bad}</p>}
           {file && <p className="mt-3 text-[13px] text-ink-2">File storage isn't connected yet, so this file won't be saved with the policy.</p>}

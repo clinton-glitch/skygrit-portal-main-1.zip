@@ -1,5 +1,7 @@
 import { ROWS, currentStaff, portalData, seedPolicy } from "../mockData/portalData";
-import type { Passenger, RequestDetail } from "../types";
+import type { ListItem, Passenger, Policy, RequestDetail } from "../types";
+import { upsideDown } from "./cabins";
+import { policyName } from "./clientRules";
 
 /* Front end only: everything is kept in memory and resets when the page is refreshed.
    To connect a backend, replace get, post, put and del with calls to it. The pages can stay as they are. */
@@ -27,6 +29,23 @@ function passengers(method: string, value: string) {
   const v = value.trim().toLowerCase();
   return ROWS.map(([date, name, email, amount], i) => ({ pnr: codes[i], ticket: `08523456789${pad(i + 1)}`, date, name, email, phone: `+23480${i}1234567`, reference: "AC48721", ticketClass: ["Yanky", "Mike", "X-Ray"][i] ?? "Yanky", ticketType: "Individual", amount }))
     .filter((p) => (method === "Flight Number" ? v === "wb123" : method === "PNR/Ticket Number" ? p.pnr.toLowerCase() === v || p.ticket === v : p.email === v || p.phone === v));
+}
+
+/* A new name in Settings also shows on everything that already uses it. */
+function rename({ list, label: old }: ListItem, name: string) {
+  const to = (v: string) => (v === old ? name : v);
+  if (list === "Notification Categories") portalData.templates.forEach((t) => { t.category = to(t.category); });
+  if (list === "Cabin Types") portalData.passengers.forEach((p) => { p.cabin = to(p.cabin); });
+  if (list === "Ticket Classes") portalData.passengers.forEach((p) => { p.ticketClass = to(p.ticketClass); });
+  for (const p of portalData.policies) {
+    if (list === "Ticket Classes") p.classes = p.classes.map(to);
+    if (list === "Refund Reasons") p.refund = Object.fromEntries(Object.entries(p.refund).map(([k, rows]) => [to(k), rows]));
+    if (list === "Cabin Types") {
+      p.cabin = to(p.cabin); p.policyName = policyName(p.route, p.cabin, p.client);
+      p.reprotection.upgrades.forEach((x) => { x.to = to(x.to); });
+      p.reprotection.downgrades.forEach((x) => { x.to = to(x.to); });
+    }
+  }
 }
 
 function decide(r: RequestDetail, body: { action: "approve" | "decline" | "review"; value?: number; comment?: string }) {
@@ -84,17 +103,27 @@ export const api = {
       }
       return reply({ added, updated });
     }
+    if (area === "lists" && id === "order") {
+      /* ids run from the first place to the last. The server refuses an order that turns a saved upgrade or downgrade upside down. */
+      const { ids } = body as { ids: string[] };
+      const next = ids.map((x, i) => ({ ...portalData.lists.find((l) => l.id === x)!, order: i + 1 }));
+      const hit = next[0]?.list === "Cabin Types" ? upsideDown(portalData.policies, next) : [];
+      if (hit.length) throw new Error(`This order would turn an upgrade into a downgrade, or the other way round, in ${hit.map((p) => p.id).join(", ")}. Remove that upgrade or downgrade in Policy Management first.`);
+      for (const x of next) portalData.lists.find((l) => l.id === x.id)!.order = x.order;
+      return reply(portalData.lists);
+    }
     const fields = body as Record<string, string>;
     const defaults: Record<string, object> = {
       clients: { status: "Active", workflow: { options: ["Refund"], mode: "semi", involuntary: true, voluntary: true, retry: "manual" } },
       units: { status: "Active", clients: 0 },
       users: { status: "Active" },
-      policies: area === "policies" ? seedPolicy("", fields.name, "Active", fields.description, fields.route, fields.cabin, fields.client) : {},
+      policies: area === "policies" ? seedPolicy("", fields.name, "Active", fields.description, fields.route, fields.cabin, fields.client, portalData.lists.filter((x) => x.list === "Ticket Classes" && x.active).sort((a, b) => a.order - b.order).map((x) => x.label)) : {},
       templates: { sent: 0, versions: [{ version: "1.0", note: "Initial version", updated: today(), by: "admin@skygrit.com", subject: fields.subject, body: fields.body }] },
       support: { status: "Pending" },
       triggers: { active: true, last: "Never" },
     };
     const next = Math.max(0, ...lists[area].map((x) => Number(x.id.split("-")[1]))) + 1;
+    if (area === "policies") Object.assign((defaults.policies as Policy).reprotection, { upgrades: [], downgrades: [] });
     const item = { ...defaults[area], ...body, id: `${PREFIX[area]}-${next}`, updated: today() };
     if (["clients", "users", "support"].includes(area)) lists[area].unshift(item); else lists[area].push(item);
     return reply(item);
@@ -104,6 +133,7 @@ export const api = {
     const { parts: [area, id] } = split(path);
     const item = find(lists[area], id);
     const { note, ...changes } = body as Record<string, unknown>;
+    if (area === "lists" && typeof changes.label === "string") rename(item as unknown as ListItem, changes.label);
     if (area === "templates" && changes.body !== undefined && (changes.body !== item.body || changes.subject !== item.subject)) {
       const versions = item.versions as { version: string }[];
       changes.versions = [{ version: (Number(versions[0].version) + 0.1).toFixed(1), note: note ?? "Edited template", updated: today(), by: "admin@skygrit.com", subject: changes.subject, body: changes.body }, ...versions];

@@ -155,7 +155,7 @@ function detailSections(r: RequestDetail): Section[] {
       { title: "Request Details", fields: F(`Request ID|${r.id}
         Flight Date|December 10, 2023
         Ticket Class|Yanky
-        Reason|No Show
+        Reason|No show
         Route|Domestic
         Ticket Type|Individual
         Ticket Sales (Booking Source)|${!r.clientId ? "-" : clients.find((c) => c.id === r.clientId)?.type === "Indirect Sales" ? "Travel agent" : "Direct from airline"}`) }];
@@ -217,33 +217,33 @@ const CLASSES = ["Yanky", "Mike", "X-Ray", "India", "Nancy", "Bravo"];
 /* Refund rules from the "Airline Cancellation & Refund rules" tab. Timelines are from the "DB Table structure" tab.
    limit is the time rule for the reason. base and penalty can differ for the first ticket class (Yanky). */
 const REFUND_RULES: { reason: string; timeline: string; limit?: [string, string]; base: string[]; other: string; penalty: string[] }[] = [
-  { reason: "No Show", timeline: "14 days", base: ["100%", "30%"], other: "0%", penalty: ["₦10,000", "₦2,000"] },
-  { reason: "Delay", timeline: "Hourly", limit: ["Minimum Delay (hours)", "3"], base: ["70%"], other: "1%", penalty: ["₦1,000"] },
-  { reason: "Personal", timeline: "7 days", limit: ["Minimum Hours Before Flight", "48"], base: ["100%"], other: "100%", penalty: ["₦500"] },
-  { reason: "Missed Flight", timeline: "Next day", limit: ["Maximum Minutes Late", "20"], base: ["50%"], other: "1%", penalty: ["₦1,500"] },
-  { reason: "Flight Cancellation by Airline", timeline: "Instant", base: ["100%"], other: "100%", penalty: ["₦0"] },
+  { reason: "No show", timeline: "14 days", base: ["100%", "30%"], other: "0%", penalty: ["₦10,000", "₦2,000"] },
+  { reason: "Flight delayed", timeline: "Hourly", limit: ["Minimum Delay (hours)", "3"], base: ["70%"], other: "1%", penalty: ["₦1,000"] },
+  { reason: "Personal reasons", timeline: "7 days", limit: ["Minimum Hours Before Flight", "48"], base: ["100%"], other: "100%", penalty: ["₦500"] },
+  { reason: "Missed flight", timeline: "Next day", limit: ["Maximum Minutes Late", "20"], base: ["50%"], other: "1%", penalty: ["₦1,500"] },
+  { reason: "Flight cancelled", timeline: "Instant", base: ["100%"], other: "100%", penalty: ["₦0"] },
 ];
 
 const partnerRates = (statuses: string[]) => ([["Air Peace", ["80%", "0%", "100%", "100%", "0%", "1", "2"]], ["Ibom Air", ["60%", "0%", "80%", "100%", "0%", "1", "2"]], ["ValueJet", ["70%", "0%", "90%", "100%", "0%", "1", "2"]]] as [string, string[]][])
   .map(([partner, values], i) => ({ partner, values, status: statuses[i] }));
 
-export function seedPolicy(id: string, name: string, status: Policy["status"], summary: string, route: string, cabin: string, client: string): Policy {
+export function seedPolicy(id: string, name: string, status: Policy["status"], summary: string, route: string, cabin: string, client: string, classes = CLASSES): Policy {
   const on = [true, false, true, false, true, true, true, true, true, true, false, false, true];
   let k = 0;
   const refund: Policy["refund"] = {};
   for (const r of REFUND_RULES) {
-    const all = (v: string) => CLASSES.map(() => v);
-    const each = (v: string[]) => CLASSES.map((_, i) => v[i] ?? v[v.length - 1]);
+    const all = (v: string) => classes.map(() => v);
+    const each = (v: string[]) => classes.map((c) => v[CLASSES.indexOf(c)] ?? v[v.length - 1]);
     refund[r.reason] = [{ label: "Refund Timeline", values: all(r.timeline) }, ...(r.limit ? [{ label: r.limit[0], values: all(r.limit[1]) }] : []), { label: "Base Fare", values: each(r.base) },
       ...["Taxes & Govt. Fees", "Fuel Surcharge", "Airport Service Fees", "Ancillary (seat + bag)"].map((label) => ({ label, values: all(r.other) })), { label: "Penalty Fee", values: each(r.penalty) }];
   }
-  return { id, name, status, summary, updated: "2023-10-15", policyName: policyName(route, cabin, client), description: summary, route, cabin, client, classes: [...CLASSES],
-    matrix: Object.entries(POLICY_CATEGORIES).map(([category, subs]) => ({ category, rows: subs.map((label) => { const v = on[k++]; return { label, values: Array(6).fill(v) }; }) })),
+  return { id, name, status, summary, updated: "2023-10-15", policyName: policyName(route, cabin, client), description: summary, route, cabin, client, classes: [...classes],
+    matrix: Object.entries(POLICY_CATEGORIES).map(([category, subs]) => ({ category, rows: subs.map((label) => { const v = on[k++]; return { label, values: classes.map(() => v) }; }) })),
     refund, care: careRules(route),
     /* Outbound rates are from the sheet (Table 16: Rerouting). Inbound starts with the same rates until the airline sets its own. */
     reprotection: { inbound: partnerRates(["Approved", "Approved", "Pending"]), outbound: partnerRates(["Declined", "Approved", "Pending"]), ...startingCabinRates(cabin) },
     compensation: { rows: ([["2 - 3 hours", ["₦5,000", "₦7,500", "₦10,000", "₦15,000", "₦20,000", "₦30,000"]], ["3 - 4 hours", ["₦10,000", "₦15,000", "₦20,000", "₦20,000", "₦20,000", "₦30,000"]],
-      ["4 - 6 hours", ["₦15,000", "₦22,000", "₦30,000", "₦35,000", "₦40,000", "₦50,000"]], ["6+ hours", ["₦25,000", "₦37,500", "₦50,000", "₦60,000", "₦70,000", "₦80,000"]]] as [string, string[]][]).map(([label, values]) => ({ label, values })),
+      ["4 - 6 hours", ["₦15,000", "₦22,000", "₦30,000", "₦35,000", "₦40,000", "₦50,000"]], ["6+ hours", ["₦25,000", "₦37,500", "₦50,000", "₦60,000", "₦70,000", "₦80,000"]]] as [string, string[]][]).map(([label, values]) => ({ label, values: classes.map((c) => values[CLASSES.indexOf(c)] ?? "₦0") })),
       applies: { Technical: true, Operational: true, "Crew Related": true, Overbooking: true },
       excluded: { Weather: true, "Force Majeure": true, "Security Threats": true, "Air Traffic Control": true, "Passenger Health": true },
       requirements: { "Passenger checked in": true, "At gate on time": true, "Valid travel documents": true } } };
@@ -288,8 +288,8 @@ const roles: Role[] = ([["Super Admin", { Users: PERMS.users, "Waiver Request": 
     ["Auditor", { "Audit Trail": PERMS.audit, Reports: PERMS.reports }]] as [string, Record<string, string[]>][]).map(([name, permissions], i) => ({ id: `ROLE-${i + 1}`, name, permissions: permissions }));
 
 const EVERYONE = "General_Commercial_Direct Sales_Non-corporate_Regular", COMPANIES = "General_Commercial_Direct Sales_Corporate", PROMO = "General_Commercial_Direct Sales_Non-corporate_Discounted/Promotional";
-const policies: Policy[] = [seedPolicy("POL-1", "Economy", "Active", "Default refund policy for economy class tickets", "Domestic", "Economy", EVERYONE), seedPolicy("POL-2", "Business Class", "Active", "Cancellation policy for business class tickets", "Domestic", "Business Class", COMPANIES),
-    seedPolicy("POL-3", "First Class", "Active", "Enhanced refund options for first class passengers", "Domestic", "First Class", EVERYONE), seedPolicy("POL-4", "Holiday Season Special Policy", "Inactive", "Modified policies for holiday season bookings", "Domestic", "Economy", PROMO),
+const policies: Policy[] = [seedPolicy("POL-1", "Economy", "Active", "Default refund policy for economy class tickets", "Domestic", "Economy", EVERYONE), seedPolicy("POL-2", "Business Class", "Active", "Cancellation policy for business class tickets", "Domestic", "Business", COMPANIES),
+    seedPolicy("POL-3", "First Class", "Active", "Enhanced refund options for first class passengers", "Domestic", "First", EVERYONE), seedPolicy("POL-4", "Holiday Season Special Policy", "Inactive", "Modified policies for holiday season bookings", "Domestic", "Economy", PROMO),
     seedPolicy("POL-5", "Economy, Shell", "Active", "Economy class policy agreed with Shell", "Domestic", "Economy", "Shell"), seedPolicy("POL-6", "Economy", "Active", "Default policy for economy class tickets on international flights", "International", "Economy", EVERYONE)];
 
 const settings: Setting[] = [{ id: "approvals", type: "dependent", notify: true, levels: [{ name: "First Approval", approver: "Department", target: "Finance Team (finance@example.com)" }, { name: "Second Approval", approver: "User", target: "" }] }];
@@ -342,8 +342,8 @@ const lists: ListItem[] = ([
   ["Ticket Classes", CLASSES.map((c) => [c, c[0]])],
   ["Cabin Types", [["Economy", "ECONOMY"], ["Premium Economy", "PREMIUM_ECONOMY"], ["Business", "BUSINESS"], ["First", "FIRST"]]],
   ["Refund Reasons", ["Flight cancelled", "Flight delayed", "Schedule change", "Missed flight", "No show", "Personal reasons"].map((r) => [r, r.toUpperCase().replace(/ /g, "_")])],
-  ["Notification Categories", [["Requests", "REQUESTS"], ["Flight updates", "FLIGHT_UPDATES"], ["General", "GENERAL"]]],
-] as [string, [string, string][]][]).flatMap(([list, items]) => items.map(([label, code]) => ({ list, label, code, active: true }))).map((x, i) => ({ ...x, id: `LST-${i + 1}` }));
+  ["Notification Categories", ["Booking & Payment", "Disruption", "Check-in & Boarding", "Refunds & Claims"].map((c) => [c, c.toUpperCase().replace(/[^A-Z]+/g, "_")])],
+] as [string, [string, string][]][]).flatMap(([list, items]) => items.map(([label, code], i) => ({ list, label, code, active: true, order: i + 1 }))).map((x, i) => ({ ...x, id: `LST-${i + 1}` }));
 
 const data = {
   totals: { refunds: 1284, pending: 42, cancellations: 876, settled: 534000 },

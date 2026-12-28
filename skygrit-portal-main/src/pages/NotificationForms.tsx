@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { naira } from "../lib/format";
 import { useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
+import { useList, withCurrent } from "../lib/useList";
 import { useSave } from "../lib/useSave";
 import type { Channel, Client, Template, Trigger } from "../types";
 
@@ -23,6 +24,7 @@ function TemplateEditor({ template, clients }: { template?: Template; clients: s
   const navigate = useNavigate();
   const toast = useToast();
   const { busy, error, save } = useSave();
+  const { active: categories } = useList("Notification Categories");
   const [f, setF] = useState({ name: template?.name ?? "", category: template?.category ?? "", client: template?.client ?? "", channels: template?.channels ?? ["Email", "SMS"], subject: template?.subject ?? "Your booking is confirmed - {{pnr}}", body: template?.body ?? "Dear {{passenger_name}},\n\nYour booking is confirmed!\n\nPNR: {{pnr}}\nFlight: {{flight_number}}\nDeparture: {{departure_time}}\n\nThank you for choosing us!" });
   const submit = (status: "Draft" | "Published") => save(async () => {
     if (!f.channels.length) throw new Error("Please choose at least one channel.");
@@ -35,7 +37,7 @@ function TemplateEditor({ template, clients }: { template?: Template; clients: s
     <>
       <PageHeader title={TITLE} sub={SUB}><BackLink to="/notifications/templates" /></PageHeader><h2 className="mb-5 text-xl font-semibold">{template ? "Edit Template" : "Create New Template"}</h2>
       <Card className="p-6"><form className="space-y-5" onSubmit={(e: FormEvent) => { e.preventDefault(); submit("Published"); }}>
-        <div className="grid gap-5 sm:grid-cols-2"><Input label="Template Name" required placeholder="Enter template name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><Select label="Category" required placeholder="Select" options={["Booking & Payment", "Disruption", "Check-in & Boarding", "Refunds & Claims"]} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} /></div>
+        <div className="grid gap-5 sm:grid-cols-2"><Input label="Template Name" required placeholder="Enter template name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><Select label="Category" required placeholder="Select" options={withCurrent(categories, f.category)} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} /></div>
         <Select label="Client" placeholder="Select" options={["All", ...new Set(clients)]} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} />
         <Channels value={f.channels} onChange={(channels) => setF({ ...f, channels })} />
         <Input label="Subject Line (Email)" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /><TextArea label="Message Content" required rows={11} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />
