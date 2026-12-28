@@ -31,3 +31,4 @@ The portal shows each flight type on its own, with the ID `POLICY~ROUTE`. Status
 | Policy change emails, weekly summary | two more choices in `/me/preferences` |
 | Queue status | the server never sets `QUEUE`. The portal shows `PENDING` as Queue |
 | Sign in with a ticket number typed without its dash | compare the digits only |
+| General clients in policies | confirm that a policy for a General client also reaches the named clients of that kind. The description only says a policy matches its own client |

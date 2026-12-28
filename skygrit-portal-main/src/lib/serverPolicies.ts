@@ -1,7 +1,7 @@
 import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import type { Policy } from "../types";
-import { ANY_CABIN, EVERYONE, ROUTES } from "./clientRules";
+import { ALL_CLIENTS, ANY_CABIN, ROUTES, clientScope } from "./clientRules";
 import { DISRUPTIONS } from "./csv";
 import { ApiError, http } from "./http";
 import { flat, isFlat, rateNumber } from "./rate";
@@ -70,6 +70,8 @@ interface Rules {
   compensation: Pay | null;
 }
 
+/* A policy for one named client always comes first, then one for a kind of client, then one for all clients. */
+const PRIORITY = { one: 100, kind: 50, all: 0 } as const;
 const STATUS = { DRAFT: "Draft", ACTIVE: "Active", INACTIVE: "Inactive" } as const;
 const split = (id: string) => {
   const [policyId, route] = id.split("~");
@@ -151,7 +153,7 @@ async function classesOf(rules?: Rules) {
 async function toPolicy(h: Header, route: string, rules?: Rules): Promise<Policy> {
   const classes = await classesOf(rules),
     cabin = h.cabinType ? (await labels("Cabin Types"))(h.cabinType) : ANY_CABIN,
-    client = h.clientName ?? EVERYONE;
+    client = h.clientName ?? ALL_CLIENTS;
   const row = (c: string) => rules?.eligibility?.find((r) => r.ticketClass === c),
     pay = rules?.compensation;
   const refund: Policy["refund"] = {};
@@ -398,7 +400,7 @@ export const policies: Record<string, Area> = {
             description,
             cabinType,
             clientId: clientId ? Number(number(clientId)) : null,
-            priority: clientId ? 100 : 0,
+            priority: PRIORITY[clientScope(client)],
           }),
         );
         return await toPolicy(h, route);

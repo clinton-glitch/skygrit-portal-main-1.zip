@@ -11,7 +11,7 @@ import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { CARE_TYPES } from "../data/careRules";
 import { api } from "../lib/api";
 import { checkCabins } from "../lib/cabins";
-import { ANY_CABIN, EVERYONE, ROUTES, isGeneral, policyName, policyRef } from "../lib/clientRules";
+import { ALL_CLIENTS, ANY_CABIN, ROUTES, clientScope, isGeneral, policyName, policyRef } from "../lib/clientRules";
 import { downloadCsv } from "../lib/format";
 import { SYMBOL, checkRate } from "../lib/rate";
 import { slug, useTab } from "../lib/tabs";
@@ -26,7 +26,8 @@ const TIMELINES = ["Instant", "Hourly", "Next day", "3 days", "7 days", "14 days
 const isTime = (label: string) => /^(Refund Timeline|Minimum|Maximum)/.test(label);
 const box = "h-9 w-full min-w-20 rounded-md border border-[#d9dde1] bg-white px-2.5 focus:border-brand focus:outline-none";
 const Rule = ({ children }: { children: ReactNode }) => <p className="flex gap-2.5 rounded-lg bg-brand-soft px-4 py-3 text-[13px] leading-5 text-ink-2"><InfoIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden /><span>{children}</span></p>;
-const priority = (client: string) => (isGeneral(client) ? "Lower (general client)" : "Higher (specific client)");
+const PRIORITY = { one: "Highest (one client)", kind: "Middle (one kind of client)", all: "Lowest (all clients)" };
+const CLIENT_HINT = { one: "Highest priority. It is always used before any other policy.", kind: "Middle priority. A policy for one named client is used first.", all: "Includes passengers without a client. Used when no other policy fits." };
 const swap = <T,>(list: T[], i: number, v: T) => list.map((x, j) => (j === i ? v : x));
 
 const Grid = ({ head, children }: { head: ReactNode[]; children: ReactNode }) => (
@@ -202,7 +203,7 @@ function Editor({ policy, onSaved }: { policy: Policy; onSaved: (p: Policy, m: s
         <Menu label="Policy actions" trigger={<span className="block rounded p-1.5 hover:bg-field"><EllipsisVertical className="size-4" /></span>}>{(close) => <><MenuItem onClick={() => { close(); setDetails(true); }}>Edit Policy</MenuItem><MenuItem onClick={() => { close(); const status = p.status === "Active" ? "Inactive" : "Active"; put({ status }, `${p.name} is now ${status.toLowerCase()} for all flight types.`); }}>{p.status === "Active" ? "Deactivate Policy" : "Activate Policy"}</MenuItem></>}</Menu>
       </div>
       <div className="px-4 py-6 sm:px-6">
-        <dl className="grid gap-6 sm:grid-cols-2"><Info label="Policy ID">{policyRef(p.id)}</Info><Info label="Policy Name">{p.policyName}</Info><Info label="Status">{p.status}</Info><Info label="Client">{p.client}</Info><Info label="Priority">{priority(p.client)}</Info><Info label="Cabin Type">{p.cabin}</Info><Info label="Description">{p.description || "-"}</Info></dl>
+        <dl className="grid gap-6 sm:grid-cols-2"><Info label="Policy ID">{policyRef(p.id)}</Info><Info label="Policy Name">{p.policyName}</Info><Info label="Status">{p.status}</Info><Info label="Client">{p.client}</Info><Info label="Priority">{PRIORITY[clientScope(p.client)]}</Info><Info label="Cabin Type">{p.cabin}</Info><Info label="Description">{p.description || "-"}</Info></dl>
         {p.status === "Draft" && <div className="mt-6"><Rule>Passengers don't get this policy yet. Set a refund or compensation, save, then choose Activate Policy from the menu.</Rule></div>}
         <div className="mt-8 mb-5"><Tabs small items={VIEWS} value={view} onChange={setView} /></div>
         {view === "Policy Matrix" && <Matrix {...props} editing={editing} setEditing={setEditing} />}
@@ -251,7 +252,7 @@ export default function Policies() {
       <PageHeader title="Policy Management" sub="Manage system rules and configurations"><ButtonLink to="/policies/new" look="primary"><Plus className="size-4" aria-hidden />New Policy</ButtonLink></PageHeader>
       <div className="grid items-start gap-6 xl:grid-cols-[300px_1fr] 2xl:grid-cols-[440px_1fr]">
         <Card className="overflow-hidden"><div className="p-4"><SearchBox placeholder="Search by policy ID or name" value={search} onChange={setSearch} className="sm:w-full!" /></div>
-          <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy?.id} onClick={() => open(`/policies/${p.id}`)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy?.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="min-w-0 text-base font-medium break-words">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-1.5 block text-xs text-muted">{isGeneral(p.client) ? p.client : `Specific client: ${p.client}`}</span><span className="mt-1.5 block text-xs break-all text-muted">Policy ID: {policyRef(p.id)}{q && `, ${p.route}`}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">{q ? "No policies match your search." : `No ${route.toLowerCase()} policies yet.`}</li>}</ul>
+          <ul>{list.map((p) => <li key={p.id} className="border-t border-line"><button type="button" aria-pressed={p.id === policy?.id} onClick={() => open(`/policies/${p.id}`)} className={`block w-full border-l-4 px-4 py-4 text-left ${p.id === policy?.id ? "border-brand bg-brand-soft" : "border-transparent hover:bg-field"}`}><span className="flex items-center justify-between gap-3"><span className="min-w-0 text-base font-medium break-words">{p.name}</span><Chip>{p.status}</Chip></span><span className="mt-1.5 block text-[13px] text-ink-2">{p.summary}</span><span className="mt-1.5 block text-xs text-muted">{clientScope(p.client) === "one" ? `Specific client: ${p.client}` : p.client}</span><span className="mt-1.5 block text-xs break-all text-muted">Policy ID: {policyRef(p.id)}{q && `, ${p.route}`}</span><span className="mt-2 block text-xs text-muted">Last updated: {p.updated}</span></button></li>)}{!list.length && <li className="px-6 py-10 text-center text-muted">{q ? "No policies match your search." : `No ${route.toLowerCase()} policies yet.`}</li>}</ul>
         </Card>
         <div className="min-w-0 space-y-6">
           <div role="group" aria-label="Flight type" className="flex w-fit max-w-full flex-wrap rounded-full bg-[#edf2fa]">{ROUTES.map((r) => <button key={r} type="button" aria-pressed={r === route} onClick={() => open(r === ROUTES[0] ? "/policies" : `/policies/${slug(`${r} Flight`)}`)} className={`h-11 rounded-full px-6 font-medium ${r === route ? "bg-brand text-white" : "hover:text-brand"}`}>{r} Flight</button>)}</div>
@@ -286,7 +287,7 @@ export function NewPolicy() {
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,966px)_minmax(260px,1fr)] 2xl:gap-[72px]">
         <Card className="p-6"><form onSubmit={submit} className="space-y-6">
           <div className="grid gap-5 sm:grid-cols-2"><Select label="Route" placeholder="Select" required options={ROUTES} value={f.route} onChange={(e) => setF({ ...f, route: e.target.value })} /><Select label="Cabin Type" placeholder="Select" required options={cabins} value={f.cabin} onChange={(e) => setF({ ...f, cabin: e.target.value })} /></div>
-          <Select label="Client" placeholder="Select" required options={[EVERYONE, ...names]} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} hint={!f.client ? "These come from Client Management." : isGeneral(f.client) ? "Includes passengers without a client. A policy for a specific client is used first." : "Higher priority. It is used before a policy for every passenger."} />
+          <Select label="Client" placeholder="Select" required options={[ALL_CLIENTS, ...names]} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} hint={f.client ? CLIENT_HINT[clientScope(f.client)] : "These come from Client Management."} />
           <div className="rounded-lg bg-brand-soft px-5 py-4" aria-live="polite"><p className="text-[13px] text-ink-2">Policy name (created for you)</p><p className="mt-1 font-semibold break-words">{name || <span className="font-normal text-muted">Choose a route, cabin type and client</span>}</p></div>
           <TextArea label="Description" placeholder="Enter policy description" rows={6} required value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
           <FormError>{error}</FormError>
