@@ -1,5 +1,6 @@
 /* Sample data from the Figma file. Replace it with real data when the backend is ready. */
 import { careRules } from "../data/careRules";
+import { HANDLERS } from "../data/arrangements";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { passengers } from "./disruptedPassengers";
 import { startingCabinRates } from "../lib/cabins";
@@ -189,8 +190,8 @@ function seedRequests() {
     const from = clients.find((x) => x.name === name);
     const used = findPolicy(policies, "Domestic", type === "Reprotection" && from ? "Business" : "Economy", from);
     const r: RequestDetail = { clientId: from?.id ?? null, policyId: used?.id ?? null, id: `REQ-${n}`, date, customer, type, email, phone: `+234 80${(n % 9) + 1} 234 56${String(n % 100).padStart(2, "0")}`, amount, unit, status,
-      refundId: ["Cancellation", "Refund"].includes(type) ? `REQ-${n}` : null, refundValue: ["Approved", "In Progress"].includes(status) ? amount : null, history: seedHistory(), messages: [], documents: [], verification: null, sections: [] };
-    if (status !== "Pending") r.history.push({ title: `Moved to ${status}`, by: "System", at: "November 15, 2023 at 09:15 AM" });
+      refundId: ["Cancellation", "Refund"].includes(type) ? `REQ-${n}` : null, refundValue: ["Approved", "In Progress"].includes(status) ? amount : null, history: status === "Pending" ? seedHistory().slice(0, 1) : seedHistory(), messages: [], documents: [], verification: null, sections: [] };
+    if (!["Pending", "Queue"].includes(status)) r.history.push({ title: `Moved to ${status}`, by: "System", at: "November 15, 2023 at 09:15 AM" });
     r.sections = detailSections(r);
     if (["Cancellation", "Refund"].includes(type)) r.fare = fare(amount);
     if (status === "Review") {
@@ -202,12 +203,17 @@ function seedRequests() {
         { name: "Flight Confirmation.pdf", size: "0.8 MB", at: "November 15, 2023" }];
       r.verification = { verifier: "Isaiah Victoria", comment: "Successfully verified", at: "23/05/2022, 05:48:45" };
     }
+    if (["In Progress", "Approved"].includes(status)) {
+      const at = "November 15, 2023 at 10:30 AM";
+      r.verification = { verifier: "Isaiah Victoria", comment: "Successfully verified", at: "15/11/2023, 09:40:12", approver: currentStaff.name, approverComment: "Approved", approvedAt: "15/11/2023, 10:30:05" };
+      r.processing = { handler: HANDLERS[type], by: currentStaff.name, at };
+    }
     out.push(r);
   };
   const allTypes = ["Cancellation", "Refund", "Cancellation", "Refund", "Refund", "Refund", "Refund", "Cancellation", "Refund", "Cancellation"];
-  ROWS.forEach((row, i) => add(10001 + i, row, allTypes[i], "Pending"));
+  ROWS.forEach((row, i) => add(10001 + i, row, allTypes[i], i % 5 === 4 ? "Pending" : "Queue"));
   (["Approved", "Review", "In Progress", "Declined"] as Status[]).forEach((s, i) => { add(10011 + i, ROWS[i], "Cancellation", s); add(10015 + i, ROWS[i + 4], "Refund", s); });
-  const mix: Status[] = ["Approved", "Pending", "Review", "Pending", "In Progress", "Declined", "Pending", "Pending", "Pending", "Pending"];
+  const mix: Status[] = ["Queue", "Approved", "Review", "Pending", "In Progress", "Declined", "Queue", "Queue", "Queue", "Pending"];
   ["Accommodation", "Rebooking", "Reprotection", "Compensation"].forEach((t, k) => ROWS.forEach((row, i) => add(20001 + k * 1000 + i, row, t, mix[i])));
   return out;
 }

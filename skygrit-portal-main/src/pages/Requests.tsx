@@ -10,7 +10,7 @@ import { useData } from "../lib/useData";
 import { downloadCsv, inRange, naira } from "../lib/format";
 import type { RequestDetail } from "../types";
 
-const STATUSES = ["Pending", "Review", "In Progress", "Approved", "Processing", "Completed", "Failed", "Declined", "Cancelled"];
+const STATUSES = ["Pending", "Queue", "In Progress", "Review", "Approved", "Declined", "Cancelled"];
 const UNITS = ["Commercial", "Non-Commercial", "Others"];
 
 export default function Requests() {

@@ -68,7 +68,7 @@ const CHIP: Record<string, string> = {
 };
 export const Chip = ({ children }: { children: string }) => <span className={cx("inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap", CHIP[children] ?? "bg-[#e7ecf6] text-[#2c4a7d]")}>{children}</span>;
 
-const DOT: Record<string, string> = { Pending: "bg-[#fb8c00]", "In Progress": "bg-[#2f80ed]", Processing: "bg-[#fb8c00]", Review: "bg-[#7c5cdb]", Approved: "bg-[#22a54a]", Delivered: "bg-[#22a54a]", Completed: "bg-[#22a54a]", Declined: "bg-[#e5394f]", Failed: "bg-[#e5394f]", Cancelled: "bg-[#8a9196]" };
+const DOT: Record<string, string> = { Pending: "bg-[#fb8c00]", Queue: "bg-[#0e9aa7]", "In Progress": "bg-[#2f80ed]", Processing: "bg-[#fb8c00]", Review: "bg-[#7c5cdb]", Approved: "bg-[#22a54a]", Delivered: "bg-[#22a54a]", Completed: "bg-[#22a54a]", Declined: "bg-[#e5394f]", Failed: "bg-[#e5394f]", Cancelled: "bg-[#8a9196]" };
 export const StatusDot = ({ status }: { status: string }) => <span className="inline-flex items-center gap-2 text-xs font-medium whitespace-nowrap text-[#374151]"><span className={cx("size-1.5 rounded-full", DOT[status] ?? "bg-muted")} />{status}</span>;
 
 const fieldClass = "w-full rounded-lg border border-[#d9dde1] bg-white px-4 text-ink placeholder:text-[#7a8287] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-field";

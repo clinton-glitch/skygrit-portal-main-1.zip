@@ -1,5 +1,6 @@
 import { ROWS, currentStaff, portalData, seedPolicy } from "../mockData/portalData";
 import type { ListItem, Passenger, Policy, RequestDetail } from "../types";
+import { HANDLERS } from "../data/arrangements";
 import { upsideDown } from "./cabins";
 import { policyName } from "./clientRules";
 
@@ -49,13 +50,15 @@ function rename({ list, label: old }: ListItem, name: string) {
 }
 
 function decide(r: RequestDetail, body: { action: "approve" | "decline" | "review"; value?: number; comment?: string }) {
-  const [status, title] = ({ approve: ["Approved", "Request approved"], decline: ["Declined", "Request declined"], review: ["Review", "Sent for review"] } as const)[body.action];
-  if (r.status === "Pending") portalData.totals.pending -= 1;
+  const [status, title] = ({ approve: ["In Progress", "Approved for processing"], decline: ["Declined", "Request declined"], review: ["Review", "Sent for review"] } as const)[body.action];
+  if (r.status === "Queue") portalData.totals.pending -= 1;
   r.status = status;
   r.history.push({ title, by: currentStaff.name, note: body.comment, at: longTime() });
   if (body.action === "approve") {
     if (body.value) r.refundValue = body.value;
     r.verification = { ...(r.verification ?? { verifier: currentStaff.name, comment: "Successfully verified", at: time() }), approver: currentStaff.name, approverComment: body.comment || "Approved", approvedAt: time() };
+    r.processing = { handler: HANDLERS[r.type], by: currentStaff.name, at: longTime() };
+    r.history.push({ title: `Sent to ${HANDLERS[r.type].toLowerCase()}`, by: "System", at: longTime() });
   }
   return r;
 }
@@ -63,7 +66,7 @@ function decide(r: RequestDetail, body: { action: "approve" | "decline" | "revie
 export const api = {
   get: async <T,>(path: string): Promise<T> => {
     const { parts: [area, id], query } = split(path);
-    if (area === "dashboard") return reply({ totals: portalData.totals, pending: portalData.requests.filter((r) => r.status === "Pending").slice(0, 5), activity: portalData.activity });
+    if (area === "dashboard") return reply({ totals: portalData.totals, pending: portalData.requests.filter((r) => r.status === "Queue").slice(0, 5), activity: portalData.activity });
     /* Sample links: any token works, except "expired" or none at all. */
     if (area === "auth") return reply({ valid: !["none", "expired"].includes(id), email: "a*****@example.com" });
     if (area === "notify") return reply(passengers(query.get("method") ?? "", query.get("value") ?? ""));
@@ -74,14 +77,10 @@ export const api = {
     const { parts: [area, id, action] } = split(path);
     if (area === "requests") {
       const r = find(portalData.requests, id);
-      if (action === "process") {
-        r.status = "Processing";
-        r.processing = { ...(body as { handler: string; reference: string; note: string }), by: currentStaff.name, at: longTime() };
-        r.history.push({ title: "Processing started", by: currentStaff.name, note: `Arranged by: ${r.processing.handler}`, at: longTime() });
-      } else if (action === "complete") {
-        const { outcome, arranged, note } = body as { outcome: "Completed" | "Failed"; arranged?: Record<string, string>; note?: string };
+      if (action === "complete") {
+        const { outcome, arranged, note } = body as { outcome: "Approved" | "Declined"; arranged?: Record<string, string>; note?: string };
         r.status = outcome; r.arranged = arranged; r.failure = note;
-        r.history.push({ title: outcome === "Completed" ? "Request completed" : "Request couldn't be completed", by: currentStaff.name, note, at: longTime() });
+        r.history.push({ title: outcome === "Approved" ? "Request completed" : "Request couldn't be completed", by: currentStaff.name, note, at: longTime() });
       } else if (action === "messages") r.messages.push({ from: "staff", text: (body as { text: string }).text, at: longTime() });
       else decide(r, body as Parameters<typeof decide>[1]);
       return reply(r);

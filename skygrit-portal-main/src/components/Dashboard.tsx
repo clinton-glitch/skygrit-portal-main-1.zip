@@ -75,7 +75,7 @@ export default function Dashboard() {
   const { data: all } = useData<RequestRow[]>("/requests");
   if (!data) return <Loading error={error} retry={reload} />;
 
-  const pending = range.from || range.to ? (all ?? []).filter((r) => r.status === "Pending" && inRange(r.date, range)).slice(0, 5) : data.pending;
+  const pending = range.from || range.to ? (all ?? []).filter((r) => r.status === "Queue" && inRange(r.date, range)).slice(0, 5) : data.pending;
   const activity = data.activity.filter((a) => inRange(a.at, range)).slice(0, 5);
 
   return (
@@ -89,7 +89,7 @@ export default function Dashboard() {
       </div>
 
       <Card className="mt-6">
-        <div className="flex items-center justify-between px-6 pt-5 pb-1"><h2 className="text-lg font-semibold">Pending Approvals</h2><Link to="/requests?status=Pending" className="font-medium text-brand hover:underline">View all</Link></div>
+        <div className="flex items-center justify-between px-6 pt-5 pb-1"><h2 className="text-lg font-semibold">Pending Approvals</h2><Link to="/requests?status=Queue" className="font-medium text-brand hover:underline">View all</Link></div>
         <Table dense rows={pending} rowKey={(r) => r.id} empty="No approvals waiting in this period." columns={[...requestColumns,
           { head: "Status", cell: (r) => <StatusDot status={r.status} /> },
           { head: <span className="sr-only">Action</span>, className: "text-right", cell: (r) => <Link to={`/requests/${r.id}`} className="font-medium text-brand hover:underline">Review</Link> }]} />

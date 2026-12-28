@@ -32,8 +32,7 @@ export const ARRANGE: Record<string, ArrangeField[]> = {
     { key: "voucher", label: "Voucher Code", onlyFor: ["kind", "Travel voucher"], max: 40 }, { key: "expiry", label: "Voucher Expiry", type: "date", onlyFor: ["kind", "Travel voucher"] },
   ],
 };
-export const HANDLERS: Record<string, string> = { Cancellation: "Payment provider", Refund: "Payment provider", Rebooking: "Airline system", Reprotection: "Airline system", Accommodation: "Hotel provider", Compensation: "Payment provider" };
-export const HANDLER_LIST = ["Payment provider", "Airline system", "Hotel provider", "Our own team"];
+export const HANDLERS: Record<string, string> = { Cancellation: "Payment partner", Refund: "Payment partner", Rebooking: "Airline system", Reprotection: "Airline system", Accommodation: "Hotel provider", Compensation: "Payment partner" };
 
 export type Arranged = Record<string, string>;
 export const fieldsFor = (type: string, f: Arranged) => (ARRANGE[type] ?? []).filter((x) => !x.onlyFor || f[x.onlyFor[0]] === x.onlyFor[1]);

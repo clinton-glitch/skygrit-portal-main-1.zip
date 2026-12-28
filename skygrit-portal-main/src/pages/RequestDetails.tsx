@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Check, Clock, FileText, MessageSquare, RotateCcw, SendHorizontal, UserRound, X } from "lucide-react";
-import { ArrangementCard, CompleteModal, StartModal } from "../components/Arrangement";
+import { ArrangementCard, CompleteModal } from "../components/Arrangement";
 import { useToast } from "../components/toast";
 import { BackLink, Button, Card, CardTitle, Chip, FormError, Info, Input, Loading, Modal, ModalActions, PageHeader, StatusDot, TextArea } from "../components/ui";
 import { api } from "../lib/api";
@@ -13,7 +13,7 @@ import type { Field, RequestDetail } from "../types";
 const Fields = ({ fields, two }: { fields: Field[]; two?: boolean }) => <dl className={`grid gap-x-6 gap-y-5 ${two ? "grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>{fields.map((f) => <Info key={f.label} label={f.label}>{f.value}</Info>)}</dl>;
 
 type Action = "approve" | "decline" | "review";
-const WORDS = { approve: ["Payment Update", "Approve", "approved"], decline: ["Decline Approval?", "Decline", "declined"], review: ["Review Approval?", "Review", "sent for review"] };
+const WORDS = { approve: ["Payment Update", "Approve", "approved and is now In Progress"], decline: ["Decline Approval?", "Decline", "declined"], review: ["Review Approval?", "Review", "sent for review"] };
 
 function ActionModal({ action, request, onDone, onClose }: { action: Action; request: RequestDetail; onDone: (r: RequestDetail) => void; onClose: () => void }) {
   const paid = action === "approve" && ["Cancellation", "Refund", "Compensation"].includes(request.type) && request.amount > 0;
@@ -46,15 +46,16 @@ export default function RequestDetails() {
   const toast = useToast();
   const { data: r, setData, error, reload } = useData<RequestDetail>(`/requests/${id}`);
   const [action, setAction] = useState<Action | null>(null);
-  const [step, setStep] = useState<"start" | "finish" | null>(null);
+  const [step, setStep] = useState(false);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   if (!r) return <><div className="flex justify-end"><BackLink to="/requests" /></div><Loading error={error} retry={reload} /></>;
 
-  const open = ["Pending", "Review", "In Progress"].includes(r.status);
+  /* Queue and Review wait for a person. The system moves Pending on by itself. */
+  const open = ["Queue", "Review"].includes(r.status);
   const total = r.fare?.total;
 
-  const arranged = (next: RequestDetail, m: string) => { setData(next); setStep(null); toast(m); };
+  const arranged = (next: RequestDetail, m: string) => { setData(next); setStep(false); toast(m); };
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -70,12 +71,11 @@ export default function RequestDetails() {
         <PageHeader title={`Review Request ${r.id.replace("REQ-", "")}`} sub={`Submitted on ${new Date(r.date.replace(" ", "T")).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`}>
           <BackLink to="/requests" />
           {open && <>
-            {r.status === "Pending" && <Button className="w-[120px]" onClick={() => setAction("review")}><RotateCcw className="size-4" aria-hidden />Review</Button>}
+            {r.status === "Queue" && <Button className="w-[120px]" onClick={() => setAction("review")}><RotateCcw className="size-4" aria-hidden />Review</Button>}
             <Button className="w-[120px]" look="redOutline" onClick={() => setAction("decline")}><X className="size-4" aria-hidden />Decline</Button>
             <Button className="w-[120px]" look="primary" onClick={() => setAction("approve")}><Check className="size-4" aria-hidden />Approve</Button>
           </>}
-          {r.status === "Approved" && <Button look="primary" onClick={() => setStep("start")}>Start processing</Button>}
-          {r.status === "Processing" && <Button look="primary" onClick={() => setStep("finish")}><Check className="size-4" aria-hidden />Finish</Button>}
+          {r.status === "In Progress" && r.processing && <Button look="primary" onClick={() => setStep(true)}><Check className="size-4" aria-hidden />Complete</Button>}
         </PageHeader>
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[1.06fr_1fr]">
@@ -119,11 +119,10 @@ export default function RequestDetails() {
               </div>
             </Card>
           )}
-          {r.verification && <Card><CardTitle action={["Approved", "Processing", "Completed", "Failed"].includes(r.status) ? <Chip>Completed</Chip> : undefined}>Verification</CardTitle><dl className="grid grid-cols-2 gap-x-6 gap-y-5 p-6"><Info label="Verifier">{r.verification.verifier}</Info><Info label="Approver">{r.verification.approver ?? "-"}</Info><Info label="Verification Comment">{r.verification.comment}</Info><Info label="Approval Comment">{r.verification.approverComment ?? "-"}</Info><Info label="Verified On">{r.verification.at}</Info><Info label="Approved On">{r.verification.approvedAt ?? "-"}</Info></dl></Card>}
+          {r.verification && <Card><CardTitle action={r.verification.approvedAt ? <Chip>Completed</Chip> : undefined}>Verification</CardTitle><dl className="grid grid-cols-2 gap-x-6 gap-y-5 p-6"><Info label="Verifier">{r.verification.verifier}</Info><Info label="Approver">{r.verification.approver ?? "-"}</Info><Info label="Verification Comment">{r.verification.comment}</Info><Info label="Approval Comment">{r.verification.approverComment ?? "-"}</Info><Info label="Verified On">{r.verification.at}</Info><Info label="Approved On">{r.verification.approvedAt ?? "-"}</Info></dl></Card>}
         </div>
       </div>
-      {step === "start" && <StartModal request={r} onClose={() => setStep(null)} onDone={arranged} />}
-      {step === "finish" && <CompleteModal request={r} onClose={() => setStep(null)} onDone={arranged} />}
+      {step && <CompleteModal request={r} onClose={() => setStep(false)} onDone={arranged} />}
       {action && <ActionModal action={action} request={r} onClose={() => setAction(null)} onDone={(next) => { setData(next); setAction(null); toast(`Request ${r.id} was ${WORDS[action][2]}.`); }} />}
     </>
   );

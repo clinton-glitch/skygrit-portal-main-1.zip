@@ -1,4 +1,7 @@
-export type Status = "Pending" | "Review" | "In Progress" | "Approved" | "Declined" | "Cancelled" | "Processing" | "Completed" | "Failed";
+/* The states in the "Skygrit Standard States" document. Approved means it has been paid or arranged; Approved and Declined are final.
+   Queue and Review wait for a person. Cancelled is ours: the passenger withdrew the request.
+   The server's APPROVED and PROCESSING are In Progress here, SUCCESSFUL is Approved and FAILED is Declined. */
+export type Status = "Pending" | "Queue" | "In Progress" | "Review" | "Approved" | "Declined" | "Cancelled";
 export interface Field { label: string; value: string }
 export interface Section { title: string; fields?: Field[]; note?: Field; compare?: { title: string; tone: "red" | "green"; fields: Field[] }[] }
 
@@ -17,8 +20,8 @@ export interface RequestDetail extends RequestRow {
   messages: { from: "customer" | "staff"; text: string; at: string }[];
   documents: { name: string; size: string; at: string }[];
   verification: { verifier: string; comment: string; at: string; approver?: string; approverComment?: string; approvedAt?: string } | null;
-  /* Who is carrying out an approved request, what was arranged, or why it couldn't be done. */
-  processing?: { handler: string; reference: string; note: string; by: string; at: string };
+  /* Set once staff approve: who the request was sent to. Then what was arranged, or why it couldn't be done. */
+  processing?: { handler: string; by: string; at: string };
   arranged?: Record<string, string>;
   failure?: string;
 }
