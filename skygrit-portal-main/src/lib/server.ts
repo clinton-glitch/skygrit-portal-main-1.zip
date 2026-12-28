@@ -4,59 +4,22 @@ import type { Activity, Client, Dashboard, ListItem, Passenger, RequestDetail, R
 import { DISRUPTIONS } from "./csv";
 import type { NewPassenger } from "./csv";
 import { RESOLUTIONS, isGeneral } from "./clientRules";
-import { ApiError, download, http, open, serverUser } from "./http";
+import { download, http, open, serverUser } from "./http";
+import type { ApiError } from "./http";
+import { messages } from "./serverMessages";
+import { policies } from "./serverPolicies";
+import { reports } from "./serverReports";
+import { settings } from "./serverSettings";
+import { staff } from "./serverStaff";
+import { LISTS, all, cash, codes, flip, forgetLists, labels, lists, long, major, minor, number, onOff, place, saveItem, send, stamp, utc, words } from "./serverShared";
+import type { ApiItem, Area } from "./serverShared";
 
 /* Connects the pages to the Skygrit server. The pages keep their own words and paths; this file changes both ways between those and
    the server's. The server's API: https://skygrit-backend-service.onrender.com/swagger-ui/index.html */
 
-const send = (method: string, body?: unknown): RequestInit => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-const flip = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k]));
-const words = (code?: string | null) => (code ?? "").replace(/_/g, " ").toLowerCase().replace(/(^| )[a-z]/g, (c) => c.toUpperCase());
-
-/* The server sends lists in pages of up to 100. */
-interface Page<T> { content: T[]; totalPages: number }
-async function all<T>(path: string): Promise<T[]> {
-  const page = (n: number) => http<Page<T>>(`${path}?size=100&page=${n}`);
-  const first = await page(0), rows = [...first.content];
-  for (let n = 1; n < first.totalPages; n += 5) rows.push(...(await Promise.all(Array.from({ length: Math.min(5, first.totalPages - n) }, (_, i) => page(n + i)))).flatMap((p) => p.content));
-  return rows;
-}
-
-/* ---- Times. The server uses UTC and the portal shows the airline's own time. */
-const zone = () => serverUser()?.tenant.timezone ?? "UTC";
-const stamp = (at: string | number) => new Date(at).toLocaleString("sv-SE", { timeZone: zone() }); // 2027-01-26 14:45:00
-const long = (at: string) => new Date(at).toLocaleString("en-US", { timeZone: zone(), dateStyle: "long", timeStyle: "short" });
-function utc(local: string) {
-  const asUtc = Date.parse(`${local.slice(0, 16).replace(" ", "T")}Z`);
-  return new Date(asUtc - (Date.parse(`${stamp(asUtc).replace(" ", "T")}Z`) - asUtc)).toISOString();
-}
-
-/* ---- Money. The server counts in kobo or cents. */
-const major = (minor?: number | null) => (minor ?? 0) / 100;
-const minor = (n: number) => Math.round(n * 100);
-const cash = (n?: number | null) => (n == null ? "" : `₦${major(n).toLocaleString("en-NG")}`);
-
-/* ---- Lists in Settings */
-interface ApiItem { id: number; code: string; label: string; description: string | null; displayOrder: number; active: boolean }
-const LISTS: Record<string, string> = { "ticket-classes": "Ticket Classes", "cabin-types": "Cabin Types", "refund-reasons": "Refund Reasons", "notification-categories": "Notification Categories" };
-type Listed = ListItem & { raw: ApiItem };
-let held: { at: number; lists: Promise<Listed[]> } | null = null;
-function lists(fresh = false) {
-  if (fresh || !held || Date.now() - held.at > 60_000) {
-    const lists = Promise.all(Object.entries(LISTS).map(async ([slug, list]) => (await http<ApiItem[]>(`/lists/${slug}`)).map((raw, i): Listed => ({ id: `${slug}~${raw.id}`, list, label: raw.label, code: raw.code, active: raw.active, order: i + 1, raw })))).then((x) => x.flat());
-    held = { at: Date.now(), lists };
-    lists.catch(() => { held = null; });
-  }
-  return held.lists;
-}
-const labels = async (list: string) => { const items = (await lists()).filter((x) => x.list === list); return (code?: string | null) => (code ? items.find((x) => x.code === code)?.label ?? words(code) : ""); };
-const codes = async (list: string) => { const items = (await lists()).filter((x) => x.list === list); return (label: string) => items.find((x) => x.label === label)?.code ?? ""; };
-const place = (id: string) => `/lists/${id.replace("~", "/")}`;
-const saveItem = (x: Listed, change: object) => http(place(x.id), send("PUT", { label: x.label, description: x.raw.description, displayOrder: x.raw.displayOrder, ...change }));
-
 /* ---- Clients */
 type Options = Record<"refund" | "rebooking" | "reprotection" | "compensation" | "accommodation", boolean>;
-interface ApiClient { id: number; clientName: string; internalAccount: string | null; email: string; businessUnit: { id: number; name: string } | null; type: string; category: string; fares: string | null; status: string; resolutionOptions: Options | null; updatedAt: string }
+export interface ApiClient { id: number; clientName: string; internalAccount: string | null; email: string; businessUnit: { id: number; name: string } | null; type: string; category: string; fares: string | null; status: string; resolutionOptions: Options | null; updatedAt: string }
 interface Level { name: string; approverType: string; departmentId?: number | null; userId?: number | null }
 interface ApiWorkflow { resolutionOptions: Options; flowType: "SEMI_AUTOMATED" | "FULLY_AUTOMATED"; showRefundForInvoluntary: boolean; retryMethod: string; approvalMode: string; notifyApprovers: boolean; levels: Level[] | null }
 const TYPES: Record<string, string> = { DIRECT_SALES: "Direct Sales", INDIRECT_SALES: "Indirect Sales" };
@@ -66,13 +29,11 @@ const RETRY = { manual: "MANUAL", automated: "AUTOMATED", both: "BOTH" } as cons
 const key = (option: string) => option.toLowerCase() as keyof Options;
 const chosen = (o: Options | null) => RESOLUTIONS.filter((r) => o?.[key(r)]);
 const asOptions = (names: string[]) => Object.fromEntries(RESOLUTIONS.map((r) => [key(r), names.includes(r)])) as Options;
-const number = (id: string) => id.replace(/^\D+-/, "");
-const active = (s: string) => (s === "ACTIVE" ? "Active" : "Inactive") as "Active" | "Inactive";
 
 const toWorkflow = (w: ApiWorkflow, options: Options | null): Client["workflow"] => ({ options: chosen(options), mode: w.flowType === "FULLY_AUTOMATED" ? "full" : "semi", involuntary: w.showRefundForInvoluntary, voluntary: true, retry: w.retryMethod.toLowerCase() as Client["workflow"]["retry"] });
-const toClient = (c: ApiClient): Client => ({
+export const toClient = (c: ApiClient): Client => ({
   id: `CL-${c.id}`, name: c.clientName, account: c.internalAccount ?? "-", email: c.email, type: TYPES[c.type] ?? c.type, unit: c.businessUnit?.name ?? "-", category: CATEGORIES[c.category] ?? c.category,
-  fares: FARES[c.fares ?? "NONE"] ?? "-", updated: stamp(c.updatedAt).slice(0, 10), status: active(c.status), workflow: { options: chosen(c.resolutionOptions), mode: "semi", involuntary: true, voluntary: true, retry: "manual" },
+  fares: FARES[c.fares ?? "NONE"] ?? "-", updated: stamp(c.updatedAt).slice(0, 10), status: onOff(c.status), workflow: { options: chosen(c.resolutionOptions), mode: "semi", involuntary: true, voluntary: true, retry: "manual" },
 });
 const flowPath = (id: string) => (id === "default" ? "/workflows/default" : `/clients/${number(id)}/workflow`);
 /* Options switched off for every passenger, whatever a client's own settings say. */
@@ -105,16 +66,16 @@ async function clientBody(f: Omit<Client, "id">) {
 
 /* ---- Business units */
 interface ApiUnit { id: number; name: string; code: string; description: string | null; status: string; clientCount: number }
-const toUnit = (u: ApiUnit): Unit => ({ id: `BU-${u.id}`, name: u.name, code: u.code, clients: u.clientCount, description: u.description ?? "", status: active(u.status) });
-const units = async () => (await all<ApiUnit>("/business-units")).map(toUnit);
+const toUnit = (u: ApiUnit): Unit => ({ id: `BU-${u.id}`, name: u.name, code: u.code, clients: u.clientCount, description: u.description ?? "", status: onOff(u.status) });
+export const units = async () => (await all<ApiUnit>("/business-units")).map(toUnit);
 
 /* ---- Disrupted passengers */
 interface ApiPassenger { id: string; pnr: string; ticketNumber: string; ticketGenerated: boolean; firstName: string; lastName: string; email: string | null; phone: string | null; flightNumber: string; departureAirport: string; arrivalAirport: string; scheduledDeparture: string; disruptionType: string; cabinType: string | null; ticketClass: string | null; routeType: string | null; clientId: number | null; status: string; updatedAt: string }
-async function passengers(): Promise<Passenger[]> {
+export async function passengers(): Promise<Passenger[]> {
   const [rows, cabin, fare] = await Promise.all([all<ApiPassenger>("/disrupted-passengers"), labels("Cabin Types"), labels("Ticket Classes")]);
   return rows.map((p) => ({
     id: p.id, pnr: p.pnr, ticket: p.ticketGenerated ? "" : p.ticketNumber, first: p.firstName, last: p.lastName, email: p.email ?? "", phone: p.phone ?? "", flight: p.flightNumber, from: p.departureAirport, to: p.arrivalAirport,
-    departs: stamp(p.scheduledDeparture).slice(0, 16), disruption: DISRUPTIONS[p.disruptionType] ?? words(p.disruptionType), cabin: cabin(p.cabinType), ticketClass: fare(p.ticketClass), status: active(p.status), updated: stamp(p.updatedAt).slice(0, 10), flightType: words(p.routeType), clientId: p.clientId ? `CL-${p.clientId}` : "",
+    departs: stamp(p.scheduledDeparture).slice(0, 16), disruption: DISRUPTIONS[p.disruptionType] ?? words(p.disruptionType), cabin: cabin(p.cabinType), ticketClass: fare(p.ticketClass), status: onOff(p.status), updated: stamp(p.updatedAt).slice(0, 10), flightType: words(p.routeType), clientId: p.clientId ? `CL-${p.clientId}` : "",
   }));
 }
 /* The checked rows go up as one file, so either every passenger is saved or none. */
@@ -140,7 +101,7 @@ async function upload(rows: NewPassenger[]) {
 }
 
 /* ---- Requests */
-interface ApiSummary { reference: string; category: string; refundReason: string | null; status: string; submittedAt: string; customerName: string; email: string | null; phone: string | null; flightNumber: string; amountMinor: number | null; clientId: number | null; businessUnitName: string | null; ticketClass: string | null; cabinType: string | null }
+export interface ApiSummary { reference: string; category: string; refundReason: string | null; status: string; submittedAt: string; customerName: string; email: string | null; phone: string | null; flightNumber: string; amountMinor: number | null; currency: string | null; clientId: number | null; businessUnitName: string | null; ticketClass: string | null; cabinType: string | null }
 interface ApiEvent { type: string; actorName: string | null; toStatus: string | null; levelName: string | null; amountMinor: number | null; note: string | null; at: string }
 interface ApiFlight { airlineName?: string; airlineCode?: string; flightNumber?: string; departureAirport?: string; arrivalAirport?: string; departureAt?: string; arrivalAt?: string; cabinType?: string; seatNumber?: string }
 interface ApiHotel { hotelName?: string; hotelAddress?: string; checkIn?: string; checkOut?: string; rooms?: number; roomType?: string; meals?: string[]; airportTransfer?: boolean; costMinor?: number }
@@ -157,7 +118,7 @@ interface ApiRequest {
 }
 /* The names in "Skygrit Standard States". A server PENDING waits for the first reviewer, which is the document's Queue.
    IN_PROGRESS has one approval and waits for the next person, and REVIEW is on hold: both are Review. */
-const STATES: Record<string, Status> = { PENDING: "Queue", QUEUE: "Queue", IN_PROGRESS: "Review", REVIEW: "Review", APPROVED: "In Progress", PROCESSING: "In Progress", SUCCESSFUL: "Approved", FAILED: "Declined", DECLINED: "Declined", CANCELLED: "Cancelled" };
+export const STATES: Record<string, Status> = { PENDING: "Queue", QUEUE: "Queue", IN_PROGRESS: "Review", REVIEW: "Review", APPROVED: "In Progress", PROCESSING: "In Progress", SUCCESSFUL: "Approved", FAILED: "Declined", DECLINED: "Declined", CANCELLED: "Cancelled" };
 const PAID = ["APPROVED", "PROCESSING", "SUCCESSFUL"];
 const EVENTS: Record<string, string> = { SUBMITTED: "Request submitted", ELIGIBILITY_CHECKED: "Automated eligibility check", ASSIGNED: "Assigned for review", LEVEL_APPROVED: "Approved", AMOUNT_CHANGED: "Amount changed", APPROVED: "All approvals done", SENT_TO_REVIEW: "Sent for review", RESUMED: "Back from review", DECLINED: "Request declined", PROCESSING: "Sent to be carried out", FULFILMENT_UPDATED: "Details updated", SUCCESSFUL: "Request completed", FAILED: "Request couldn't be completed" };
 const SYSTEMS: Record<string, string> = { PAYMENT: "Payment partner", AIRLINE: "Airline system", HOTEL: "Hotel provider", COMMUNICATION: "Messaging provider", MANUAL: "Airline staff" };
@@ -207,7 +168,7 @@ async function request(id: string): Promise<RequestDetail> {
   const ups = r.history.filter((h) => h.type === "LEVEL_APPROVED"), [one, last] = [ups[0], ups.length > 1 ? ups[ups.length - 1] : undefined];
   return {
     id: r.reference, date: stamp(r.submittedAt), customer: `${p.firstName} ${p.lastName}`, type, email: p.email ?? "-", phone: p.phone ?? "", amount: major(r.approvedAmountMinor ?? r.calculatedAmountMinor), unit: b.businessUnitName ?? "-", status: STATES[r.status] ?? "Pending",
-    refundId: refund ? r.reference : null, refundValue: refund && paid ? major(r.approvedAmountMinor) : null, clientId: b.clientId ? `CL-${b.clientId}` : null, policyId: r.policy?.policyId ?? null,
+    refundId: refund ? r.reference : null, refundValue: refund && paid ? major(r.approvedAmountMinor) : null, clientId: b.clientId ? `CL-${b.clientId}` : null, policyId: r.policy?.policyId ? `${r.policy.policyId}${b.routeType ? `~${b.routeType}` : ""}` : null,
     sections: [
       ...section("Passenger Information", [["Full Name", `${p.firstName} ${p.lastName}`], ["Passenger Type", words(p.passengerType)], ["Contact Email", p.email], ["Contact Phone", p.phone]]),
       ...section("Booking Information", [["PNR", b.pnr], ["Booking Reference", b.bookingReference], ["Ticket Number", b.ticketNumber], ["Flight Number", b.flightNumber], ["Departure Airport", b.departureAirport], ["Arrival Airport", b.arrivalAirport], ["Scheduled Departure", stamp(b.scheduledDeparture).slice(0, 16)], ["Cabin Type", cabin(b.cabinType)], ["Ticket Class", fare(b.ticketClass)], ["Flight Type", words(b.routeType)], ["Trip Type", words(b.tripType)], ["Sales Channel", words(b.salesChannel)]]),
@@ -239,7 +200,7 @@ async function decide(id: string, { action, value, comment = "" }: { action: "ap
 /* ---- Dashboard */
 interface Card { value: number; changePercent: number | null }
 interface ApiDashboard { cards: { totalRefunds: Card; totalCancellations: Card; settled: { currency: string; amountMinor: number; changePercent: number | null }[] }; awaitingApprovalNow: number; pendingApprovals: ApiSummary[]; recentActivity: { action: string; title: string; summary: string; at: string }[] }
-async function dashboard(): Promise<Dashboard> {
+export async function dashboard(): Promise<Dashboard> {
   const d = await http<ApiDashboard>("/dashboard"), paid = d.cards.settled.find((s) => s.currency === serverUser()?.tenant.defaultCurrency);
   const kind = (action: string): Activity["kind"] => (/DECLINE|CANCEL|FAIL/.test(action) ? "cancel" : /POLICY/.test(action) ? "policy" : "other");
   return {
@@ -256,11 +217,14 @@ export const openDocument = async (request: string, doc: { id?: string; name: st
 };
 
 const parts = (path: string) => path.split("?")[0].split("/").filter(Boolean).map(decodeURIComponent);
+/* The other areas each have their own file. */
+const AREAS: Record<string, Area> = { ...policies, ...staff, ...messages, ...reports, ...settings };
 const unknown = (): never => { throw new Error("This isn't connected to the server yet."); };
 
 export const server = {
   get: async <T,>(path: string): Promise<T> => {
-    const [area, id] = parts(path);
+    const [area, id, ...rest] = parts(path);
+    if (AREAS[area]?.get) return (await AREAS[area].get([id, ...rest].filter(Boolean), new URLSearchParams(path.split("?")[1]))) as T;
     const load = async (): Promise<unknown> => {
       if (area === "auth") return id === "none" ? { valid: false, email: "" } : open("/auth/password/verify", { token: id });
       if (area === "dashboard") return dashboard();
@@ -276,6 +240,7 @@ export const server = {
 
   post: async <T,>(path: string, body: object): Promise<T> => {
     const [area, id, action] = parts(path);
+    if (AREAS[area]?.post) return (await AREAS[area].post([id, action].filter(Boolean), body as never)) as T;
     const work = async (): Promise<unknown> => {
       if (area === "auth") return id === "forgot" ? open("/auth/password/forgot", body) : open("/auth/password/reset", body);
       if (area === "clients") return toClient(await http<ApiClient>("/clients", send("POST", await clientBody(body as Client))));
@@ -283,14 +248,14 @@ export const server = {
       if (area === "passengers") return upload((body as { passengers: NewPassenger[] }).passengers);
       if (area === "lists" && id === "order") {
         const { ids } = body as { ids: string[] }, now = await lists(true);
-        try { for (const [i, x] of ids.entries()) { const item = now.find((l) => l.id === x); if (item && item.raw.displayOrder !== i + 1) await saveItem(item, { displayOrder: i + 1 }); } } finally { held = null; }
+        try { for (const [i, x] of ids.entries()) { const item = now.find((l) => l.id === x); if (item && item.raw.displayOrder !== i + 1) await saveItem(item, { displayOrder: i + 1 }); } } finally { forgetLists(); }
         return lists(true);
       }
       if (area === "lists") {
         const { list, label, code } = body as ListItem, slug = flip(LISTS)[list];
         const top = Math.max(0, ...(await lists(true)).filter((x) => x.list === list).map((x) => x.raw.displayOrder));
         const raw = await http<ApiItem>(`/lists/${slug}`, send("POST", { label, code, displayOrder: top + 1 }));
-        held = null;
+        forgetLists();
         return { id: `${slug}~${raw.id}`, list, label, code: raw.code, active: raw.active, order: top + 1 };
       }
       if (area === "requests") {
@@ -309,6 +274,7 @@ export const server = {
 
   put: async <T,>(path: string, body: object): Promise<T> => {
     const [area, id] = parts(path);
+    if (AREAS[area]?.put) return (await AREAS[area].put([id], body as never)) as T;
     const work = async (): Promise<unknown> => {
       if (area === "clients") {
         const { workflow, ...profile } = body as Client;
@@ -326,7 +292,7 @@ export const server = {
           if (active !== undefined) return await http(`${place(id)}/status`, send("PATCH", { active }));
           const item = (await lists(true)).find((x) => x.id === id);
           return item ? await saveItem(item, { label }) : unknown();
-        } finally { held = null; }
+        } finally { forgetLists(); }
       }
       if (area === "requests") {
         const { arranged } = body as { arranged: Arranged }, { category } = await http<ApiRequest>(at(id));
@@ -340,6 +306,7 @@ export const server = {
 
   del: async (path: string) => {
     const [area, id] = parts(path);
+    if (AREAS[area]?.del) return AREAS[area].del([id]);
     if (area === "clients") return http(`/clients/${number(id)}`, send("DELETE"));
     if (area === "units") throw new Error("A business unit can't be deleted. You can deactivate it instead.");
     return unknown();

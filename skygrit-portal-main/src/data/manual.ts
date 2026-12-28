@@ -44,7 +44,7 @@ export const TOPICS: Topic[] = [
     { title: "Change your preferences", steps: ["Open Settings.", "Choose your start page and side menu, and the emails you want.", "Select Save Changes."] },
     { title: "Change your password", steps: ["Open Settings and go to Password.", "Enter your current password.", "Enter the new password twice. Each rule is ticked as you meet it.", "Select Change Password."] },
     { title: "Manage the lists used in dropdowns", steps: ["Open Settings and go to Lists.", "Select Add beside a list to create a new choice.", "Use the pencil to rename one, or the switch to stop it being used."], note: "Turning a choice off doesn't change records that already use it. For cabin types, use the arrows to put the highest cabin at the top. That order decides what counts as an upgrade or a downgrade." },
-    { title: "Manage general settings", steps: ["Open Settings and go to General.", "Set the time zone, date format, currency and automatic sign-out.", "Select Save Changes. General settings apply to everyone at your airline."] } ] },
+    { title: "Manage general settings", steps: ["Open Settings and go to General.", "Set the date format and automatic sign-out.", "Select Save Changes. Skygrit sets your airline's time zone and currency."] } ] },
 ];
 
 export const FAQS: { group: string; items: [question: string, answer: string][] }[] = [

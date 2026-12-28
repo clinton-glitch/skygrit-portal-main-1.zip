@@ -12,14 +12,6 @@ export function below(cabins: ListItem[], cabin: string) {
   return at === undefined ? [] : cabins.filter((c) => c.active && c.order < at).map((c) => c.label).reverse();
 }
 
-/* Sample rates for the sample policies. A new policy starts with none, so staff set their own. */
-const RATES: Record<string, Pick<Policy["reprotection"], "upgrades" | "downgrades">> = {
-  Economy: { upgrades: [{ to: "Business", partner: "ValueJet", rate: "50%" }, { to: "First", partner: "Ibom Air", rate: "60%" }], downgrades: [] },
-  Business: { upgrades: [{ to: "First", partner: "Air Peace", rate: "40%" }], downgrades: [{ to: "Economy", rate: "18%" }] },
-  First: { upgrades: [], downgrades: [{ to: "Business", rate: "15%" }, { to: "Economy", rate: "20%" }] },
-};
-export const startingCabinRates = (cabin: string) => structuredClone(RATES[cabin] ?? { upgrades: [], downgrades: [] });
-
 /* The policies that a new cabin order would turn upside down: an upgrade that would become a downgrade, or the other way round. */
 export const upsideDown = (policies: Policy[], cabins: ListItem[]) => policies.filter((p) => {
   const from = level(cabins, p.cabin) ?? 0, to = (cabin: string) => level(cabins, cabin);

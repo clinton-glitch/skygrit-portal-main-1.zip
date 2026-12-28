@@ -39,7 +39,7 @@ export interface Client {
   offForAll?: string[];
 }
 export interface Unit { id: string; name: string; code: string; clients: number; description: string; status: "Active" | "Inactive" }
-export interface User { id: string; name: string; email: string; role: string; status: "Active" | "Inactive" }
+export interface User { id: string; name: string; email: string; role: string; status: "Active" | "Inactive" | "Invited" | "Locked" }
 export interface Passenger {
   id: string; pnr: string; ticket: string; first: string; last: string; email: string; phone: string; flight: string; from: string; to: string; departs: string;
   disruption: string; cabin: string; ticketClass: string; status: "Active" | "Inactive"; updated: string;
@@ -48,18 +48,25 @@ export interface Passenger {
 }
 /* order is the place in the list, starting at 1. For cabin types a higher number is a higher cabin. */
 export interface ListItem { id: string; list: string; label: string; code: string; active: boolean; order: number }
-export interface Role { id: string; name: string; permissions: Record<string, string[]> }
+/* A system role comes with Skygrit and can't be changed. users is how many people have the role. */
+export interface Role { id: string; name: string; permissions: Record<string, string[]>; system?: boolean; users?: number }
 export interface Template {
-  id: string; name: string; status: "Published" | "Draft"; sent: number; updated: string; category: string; client: string; channels: string[]; subject: string; body: string;
+  id: string; name: string; status: "Published" | "Draft" | "Inactive"; sent: number; usage?: { total: number; sent: number; failed: number; notConfigured: number; queued: number }; updated: string; category: string; client: string; channels: string[]; subject: string; body: string;
   versions: { version: string; note: string; updated: string; by: string; subject: string; body: string }[];
 }
-export interface Trigger { id: string; name: string; event: string; template: string; channels: string[]; triggeredBy: string; active: boolean; last: string }
+export interface Trigger { id: string; name: string; event: string; template: string; channels: string[]; triggeredBy: string; active: boolean; last: string;
+  /* The server's event, or the hours before departure. ready is false when the template isn't published. */
+  code?: string | null; hours?: number | null; ready?: boolean;
+}
 export interface Channel {
   id: string; name: string; provider: string; fromEmail?: string; fromName?: string; replyTo?: string; senderId?: string;
-  retries: string; interval: string; failover: string; rate: string; timeout: string; trackOpens: boolean; trackClicks: boolean; webhook: string; events: string[];
+  retries: string; interval: string; rate: string; timeout: string; webhook: string; events: string[];
+  /* exists is false until the channel is first saved. Keys are only ever sent, never shown. */
+  exists?: boolean; active?: boolean; hasKey?: boolean; hasSecret?: boolean; key?: string; secret?: string; account?: string; host?: string; port?: string;
+  today?: { sent: number; failed: number; notSetUp: number; waiting: number };
 }
 export interface Policy {
-  id: string; name: string; status: "Active" | "Inactive"; summary: string; updated: string; policyName: string; description: string; route: string; cabin: string; client: string; classes: string[];
+  id: string; name: string; status: "Active" | "Inactive" | "Draft"; summary: string; updated: string; policyName: string; priority?: number; disruption?: string; description: string; route: string; cabin: string; client: string; classes: string[];
   matrix: { category: string; rows: { label: string; values: boolean[] }[] }[];
   refund: Record<string, { label: string; values: string[] }[]>;
   reprotection: Record<"inbound" | "outbound", { partner: string; values: string[]; status: string }[]> & {
@@ -72,7 +79,7 @@ export interface Policy {
 }
 export interface Activity { kind: "cancel" | "policy" | "other"; title: string; text: string; at: string }
 export interface AuditEntry { user: string; activity: string; description: string; kind: "user" | "policy"; at: string }
-export interface Delivery { id: string; template: string; recipient: string; channel: string; status: string; sentAt: string; deliveredAt: string }
+export interface Delivery { id: string; template: string; recipient: string; channel: string; status: string; sentAt: string; reason?: string }
 export type ApprovalLevel = { name: string; approver: "Department" | "User"; target: string };
 export interface Setting { id: string; rows?: string[][]; type?: string; notify?: boolean; levels?: ApprovalLevel[] }
 

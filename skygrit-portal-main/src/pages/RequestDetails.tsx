@@ -6,6 +6,7 @@ import { ArrangementCard, CompleteModal } from "../components/Arrangement";
 import { useToast } from "../components/toast";
 import { BackLink, Button, Card, CardTitle, Chip, FormError, Info, Input, Loading, Modal, ModalActions, PageHeader, StatusDot, TextArea } from "../components/ui";
 import { api } from "../lib/api";
+import { policyRef } from "../lib/clientRules";
 import { live } from "../lib/http";
 import { openDocument } from "../lib/server";
 import { naira } from "../lib/format";
@@ -86,7 +87,7 @@ export default function RequestDetails() {
           <Card><CardTitle>Client and Policy</CardTitle>
             <dl className="grid gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
               <Info label="Client ID">{r.clientId ? <Link to={`/clients/${r.clientId}`} className="text-brand hover:underline">{r.clientId}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info>
-              <Info label="Policy ID">{r.policyId && live() ? r.policyId : r.policyId ? <Link to={`/policies/${r.policyId}`} className="text-brand hover:underline">{r.policyId}</Link> : "-"}</Info>
+              <Info label="Policy ID">{r.policyId ? <Link to={`/policies/${r.policyId}`} className="text-brand hover:underline">{policyRef(r.policyId)}</Link> : "-"}</Info>
             </dl>
           </Card>
           {r.sections.map((s) => (

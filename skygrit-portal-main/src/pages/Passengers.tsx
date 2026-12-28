@@ -9,6 +9,7 @@ import { COLUMNS, DISRUPTIONS, EXAMPLE, EXTRA, readPassengers } from "../lib/csv
 import type { NewPassenger, RowError } from "../lib/csv";
 import { downloadCsv } from "../lib/format";
 import { live } from "../lib/http";
+import { policyRef } from "../lib/clientRules";
 import { findPolicy } from "../lib/policyMatch";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
@@ -16,8 +17,7 @@ import type { Client, ListItem, Passenger, Policy } from "../types";
 
 /* A passenger with the client they booked under and the policy that would apply to a request. */
 type Row = Passenger & { client?: Client; policy?: Policy };
-/* The server picks the policy when a request is made, and policies aren't connected yet. */
-const noPolicy = (p: Row) => live() ? "-" : (p.flightType && p.cabin ? "No matching policy" : "Not known yet");
+const noPolicy = (p: Row) => (p.flightType && p.cabin ? "No matching policy" : "Not known yet");
 const link = "font-medium text-brand hover:underline";
 
 const SHOWN = 50; // errors listed on screen; the rest are in the download
@@ -82,9 +82,9 @@ function DetailsModal({ p, onClose }: { p: Row; onClose: () => void }) {
       <h3 className="mt-6 mb-4 border-t border-line pt-5 font-semibold">Client and Policy</h3>
       <dl className="grid grid-cols-2 gap-5">
         <Info label="Client ID">{p.client ? <Link to={`/clients/${p.client.id}`} className={link}>{p.client.id}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info>
-        <Info label="Policy ID">{p.policy ? <Link to={`/policies/${p.policy.id}`} className={link}>{p.policy.id}</Link> : noPolicy(p)}</Info>
+        <Info label="Policy ID">{p.policy ? <Link to={`/policies/${p.policy.id}`} className={link}>{policyRef(p.policy.id)}</Link> : noPolicy(p)}</Info>
       </dl>
-      {!p.policy && !live() && <p className="mt-5 rounded-lg bg-[#fff8c9] px-4 py-3 text-[13px] text-[#7a4a00]">{p.flightType && p.cabin ? `There is no active policy for ${p.flightType.toLowerCase()} flights in ${p.cabin} that covers this passenger. Add one in Policy Management.` : "We need the flight type and cabin to find the policy. Upload this passenger again with both filled in."}</p>}
+      {!p.policy && <p className="mt-5 rounded-lg bg-[#fff8c9] px-4 py-3 text-[13px] text-[#7a4a00]">{p.flightType && p.cabin ? `There is no active policy for ${p.flightType.toLowerCase()} flights in ${p.cabin} that covers this passenger. Add one in Policy Management.` : "We need the flight type and cabin to find the policy. Upload this passenger again with both filled in."}</p>}
       {!p.email && <p className="mt-5 rounded-lg bg-[#fff8c9] px-4 py-3 text-[13px] text-[#7a4a00]">This passenger can sign in, but can't submit a request until they have an email address. We send the confirmation code there.</p>}
     </Modal>
   );
@@ -103,7 +103,7 @@ export default function Passengers() {
   const [open, setOpen] = useState<Row | null>(null);
   const [stop, setStop] = useState<Passenger | null>(null);
   if (!data || !clients || !policies) return <Loading error={error || noClients || noPolicies} retry={() => { void reload(); void again(); void retry(); }} />;
-  const all: Row[] = data.map((p) => { const client = clients.find((c) => c.id === p.clientId); return { ...p, client, policy: live() ? undefined : findPolicy(policies, p.flightType, p.cabin, client) }; });
+  const all: Row[] = data.map((p) => { const client = clients.find((c) => c.id === p.clientId); return { ...p, client, policy: findPolicy(policies, p.flightType, p.cabin, client, p.disruption) }; });
 
   const kinds = Object.values(DISRUPTIONS);
   const q = search.trim().toLowerCase();
@@ -117,13 +117,13 @@ export default function Passengers() {
       <PageHeader title="Disrupted Passengers"><Button look="primary" onClick={() => setUploading(true)}><Upload className="size-4" aria-hidden />Upload Passengers</Button></PageHeader>
       <Card>
         <ListToolbar search={search} onSearch={(v) => { setSearch(v); setPage(0); }} placeholder="Search name, client ID or policy ID" filters={{ Disruption: kinds, Access: ["Active", "Inactive"] }} picked={picked} onPick={(v) => { setPicked(v); setPage(0); }} onRefresh={reload}
-          onCsv={() => downloadCsv("disrupted-passengers", ["PNR", "First Name", "Last Name", "Flight", "From", "To", "Scheduled Departure", "Disruption", "Client ID", "Policy ID", "Email", "Phone", "Access"], rows.map((p) => [p.pnr, p.first, p.last, p.flight, p.from, p.to, p.departs, p.disruption, p.client?.id ?? "", p.policy?.id ?? "", p.email, p.phone, p.status]))} />
+          onCsv={() => downloadCsv("disrupted-passengers", ["PNR", "First Name", "Last Name", "Flight", "From", "To", "Scheduled Departure", "Disruption", "Client ID", "Policy ID", "Email", "Phone", "Access"], rows.map((p) => [p.pnr, p.first, p.last, p.flight, p.from, p.to, p.departs, p.disruption, p.client?.id ?? "", p.policy ? policyRef(p.policy.id) : "", p.email, p.phone, p.status]))} />
         <Table dense rows={rows.slice(at * size, (at + 1) * size)} rowKey={(p) => p.id} empty={data.length ? "No passengers match your search." : "No passengers yet. Upload a file to give passengers access."} columns={[
           { head: "PNR", cell: (p) => <button type="button" onClick={() => setOpen(p)} className="font-medium text-brand hover:underline">{p.pnr}</button> },
           { head: "Passenger", cell: (p) => <span className="block max-w-56 truncate" title={`${p.first} ${p.last}`}>{p.first} {p.last}</span> },
           { head: "Flight", cell: (p) => p.flight }, { head: "Route", cell: (p) => `${p.from} to ${p.to}` }, { head: "Departure", className: "hidden 2xl:table-cell", cell: (p) => p.departs }, { head: "Disruption", cell: (p) => p.disruption },
           { head: "Client ID", cell: (p) => (p.client ? <Link to={`/clients/${p.client.id}`} className={link}>{p.client.id}</Link> : "-") },
-          { head: "Policy ID", cell: (p) => (p.policy ? <Link to={`/policies/${p.policy.id}`} className={link}>{p.policy.id}</Link> : <span className="text-[#7a4a00]">{noPolicy(p)}</span>) }, { head: "Access", cell: (p) => <Chip>{p.status}</Chip> },
+          { head: "Policy ID", cell: (p) => (p.policy ? <Link to={`/policies/${p.policy.id}`} className={link}>{policyRef(p.policy.id)}</Link> : <span className="text-[#7a4a00]">{noPolicy(p)}</span>) }, { head: "Access", cell: (p) => <Chip>{p.status}</Chip> },
           { head: <span className="sr-only">Actions</span>, className: "text-right", cell: (p) => <Menu label={`Actions for ${p.first} ${p.last}, ${p.pnr}`} trigger={<span className="block rounded p-1.5 hover:bg-line"><EllipsisVertical className="size-4" /></span>}>{(close) => <><MenuItem onClick={() => { close(); setOpen(p); }}>View details</MenuItem>{p.status === "Active" ? <MenuItem danger onClick={() => { close(); setStop(p); }}>Stop access</MenuItem> : <MenuItem onClick={() => { close(); void setStatus(p, "Active"); }}>Give access again</MenuItem>}</>}</Menu> }]} />
         <Pager page={at} size={size} total={rows.length} onPage={setPage} onSize={setSize} />
       </Card>

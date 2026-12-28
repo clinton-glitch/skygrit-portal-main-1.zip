@@ -10,16 +10,17 @@ import { api } from "../lib/api";
 import { HELP_TABS, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
+import type { SupportContact } from "../lib/serverSettings";
 import type { SupportRequest } from "../types";
 
 const EMPTY = { subject: "", module: "", priority: "Normal", details: "" };
 
-function NewRequest({ onClose, onSent }: { onClose: () => void; onSent: (r: SupportRequest) => void }) {
+function NewRequest({ to, onClose, onSent }: { to: string; onClose: () => void; onSent: (r: SupportRequest) => void }) {
   const { busy, error, save } = useSave();
   const [f, setF] = useState(EMPTY);
-  const submit = (e: FormEvent) => { e.preventDefault(); save(async () => { onSent(await api.post<SupportRequest>("/support", f)); }); };
+  const submit = (e: FormEvent) => { e.preventDefault(); save(async () => { const r = await api.post<SupportRequest>("/support", f); window.location.href = `mailto:${to}?subject=${encodeURIComponent(`[${f.priority}] ${f.module}: ${f.subject}`)}&body=${encodeURIComponent(f.details)}`; onSent(r); }); };
   return (
-    <Modal title="New Support Request" sub="Tell us what happened and we'll look into it" onClose={onClose}>
+    <Modal title="New Support Request" sub="This opens your email app with the details filled in" onClose={onClose}>
       <form onSubmit={submit} className="space-y-5">
         <Input label="Subject" placeholder="e.g. Report won't download" required value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} />
         <div className="grid gap-5 sm:grid-cols-2">
@@ -28,7 +29,7 @@ function NewRequest({ onClose, onSent }: { onClose: () => void; onSent: (r: Supp
         </div>
         <TextArea label="What happened?" placeholder="Include what you were doing and what you expected to see" required value={f.details} onChange={(e) => setF({ ...f, details: e.target.value })} />
         <FormError>{error}</FormError>
-        <ModalActions onCancel={onClose}><Button type="submit" look="primary" size="lg" busy={busy}>Send Request</Button></ModalActions>
+        <ModalActions onCancel={onClose}><Button type="submit" look="primary" size="lg" busy={busy}>Write Email</Button></ModalActions>
       </form>
     </Modal>
   );
@@ -91,16 +92,19 @@ function ContactCard({ icon, title, text, children }: { icon: ReactNode; title: 
 }
 const link = "text-brand hover:underline";
 
-function Contact({ onAsk }: { onAsk: () => void }) {
+/* The airline's own support details come first. Skygrit's are used for any it hasn't saved. */
+function Contact({ onAsk, airline }: { onAsk: () => void; airline?: SupportContact }) {
+  const email = airline?.email || CONTACT.email, phone = airline?.phone || CONTACT.phone, digits = (t: string) => t.replace(/[^\d+]/g, "");
+  const chat = airline?.whatsapp ? `https://wa.me/${digits(airline.whatsapp).replace("+", "")}` : CONTACT.whatsapp;
   return (
     <>
       <div className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-4">
-        <ContactCard icon={<Mail />} title="Email" text="Best for questions with details or files."><a href={`mailto:${CONTACT.email}`} className={link}>{CONTACT.email}</a></ContactCard>
-        <ContactCard icon={<Phone />} title="Phone" text="Best for something urgent."><a href={`tel:${CONTACT.tel}`} className={link}>{CONTACT.phone}</a></ContactCard>
-        <ContactCard icon={<MessageCircle />} title="WhatsApp" text="Best for a quick question."><a href={CONTACT.whatsapp} target="_blank" rel="noreferrer" className={link}>Start a chat</a></ContactCard>
+        <ContactCard icon={<Mail />} title="Email" text="Best for questions with details or files."><a href={`mailto:${email}`} className={link}>{email}</a></ContactCard>
+        <ContactCard icon={<Phone />} title="Phone" text="Best for something urgent."><a href={`tel:${digits(phone)}`} className={link}>{phone}</a></ContactCard>
+        <ContactCard icon={<MessageCircle />} title="WhatsApp" text="Best for a quick question."><a href={chat} target="_blank" rel="noreferrer" className={link}>Start a chat</a></ContactCard>
         <ContactCard icon={<MapPin />} title="Office" text="June Infrastructure Technology">{CONTACT.address}</ContactCard>
       </div>
-      <Card className="mt-5 flex flex-wrap items-center justify-between gap-5 p-6"><div><h2 className="text-base font-semibold">Want to keep track of it?</h2><p className="mt-1 text-ink-2">Send a support request and follow its progress in My Requests.</p></div><Button look="primary" onClick={onAsk}>New Support Request</Button></Card>
+      <Card className="mt-5 flex flex-wrap items-center justify-between gap-5 p-6"><div><h2 className="text-base font-semibold">Need more help?</h2><p className="mt-1 text-ink-2">Send us a support request by email.</p></div><Button look="primary" onClick={onAsk}>New Support Request</Button></Card>
     </>
   );
 }
@@ -110,7 +114,7 @@ function MyRequests({ rows }: { rows: SupportRequest[] }) {
   return (
     <>
       <Card>
-        <Table rows={rows} rowKey={(r) => r.id} empty="You haven't sent any support requests yet." columns={[
+        <Table rows={rows} rowKey={(r) => r.id} empty="Requests you write while this page is open show here. Replies come by email." columns={[
           { head: "Request ID", cell: (r) => r.id }, { head: "Subject", cell: (r) => <span title={r.subject} className="block max-w-80 truncate font-medium">{r.subject}</span> }, { head: "Module", cell: (r) => r.module }, { head: "Priority", cell: (r) => <Chip>{r.priority}</Chip> }, { head: "Status", cell: (r) => <StatusDot status={r.status} /> }, { head: "Sent On", cell: (r) => r.updated },
           { head: <span className="sr-only">Actions</span>, className: "text-right", cell: (r) => <button type="button" aria-label={`View ${r.id}`} onClick={() => setView(r)} className="rounded font-medium text-brand hover:underline">View</button> }]} />
       </Card>
@@ -123,9 +127,11 @@ export default function Help() {
   const toast = useToast();
   const [tab, setTab] = useTab(HELP_TABS, "/help");
   const { data, error, reload } = useData<SupportRequest[]>("/support");
+  const { data: airline } = useData<SupportContact>("/contact");
+  const email = airline?.email || CONTACT.email;
   const [asking, setAsking] = useState(false);
   const ask = () => setAsking(true);
-  const sent = (r: SupportRequest) => { setAsking(false); toast(`${r.id} was sent.`); setTab("My Requests"); return reload(); };
+  const sent = (r: SupportRequest) => { setAsking(false); toast(`${r.subject} is ready in your email app.`); setTab("My Requests"); return reload(); };
   return (
     <>
       <PageHeader title="Help & Support" sub="Find an answer, fix a common problem or contact the Skygrit team"><Button look="primary" onClick={ask}><Plus className="size-4" aria-hidden />New Support Request</Button></PageHeader>
@@ -133,10 +139,10 @@ export default function Help() {
       <div className="mt-6">
         {tab === "FAQs" && <Faqs onAsk={ask} />}
         {tab === "Self-Service" && <SelfService />}
-        {tab === "Contact Us" && <Contact onAsk={ask} />}
+        {tab === "Contact Us" && <Contact onAsk={ask} airline={airline} />}
         {tab === "My Requests" && (data ? <MyRequests rows={data} /> : <Loading error={error} retry={reload} />)}
       </div>
-      {asking && <NewRequest onClose={() => setAsking(false)} onSent={sent} />}
+      {asking && <NewRequest to={email} onClose={() => setAsking(false)} onSent={sent} />}
     </>
   );
 }

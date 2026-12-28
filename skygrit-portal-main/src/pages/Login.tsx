@@ -8,8 +8,7 @@ import { serverLogin, wake } from "../lib/http";
 import type { ApiError } from "../lib/http";
 import { signIn, signedIn } from "../lib/session";
 import { START_PAGES } from "../lib/tabs";
-import { portalData } from "../mockData/portalData";
-import type { MySettings } from "../types";
+import { view } from "../lib/view";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -23,7 +22,7 @@ export default function Login() {
   useEffect(wake, []);
 
   /* Back to the page that was asked for, or the chosen start page. */
-  const home = START_PAGES[(portalData.preferences[0] as MySettings).start] ?? "/dashboard";
+  const home = START_PAGES[view().start] ?? "/dashboard";
   if (signedIn()) return <Navigate to={from ?? home} replace />;
 
   const enter = () => { signIn(); navigate(from ?? home, { replace: true }); };

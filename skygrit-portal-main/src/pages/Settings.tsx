@@ -10,7 +10,7 @@ import { checkPassword } from "../lib/password";
 import { SETTINGS_TABS, START_PAGES, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
-import { changePassword, live } from "../lib/http";
+import { changePassword } from "../lib/http";
 import { staff } from "../lib/session";
 import type { AirlineSettings, MySettings } from "../types";
 
@@ -28,7 +28,7 @@ function useDraft<T extends { id: string }>(start: T, done: string) {
 
 const Row = ({ title, text, children }: { title: string; text: string; children: ReactNode }) => <div className="flex items-center justify-between gap-6 border-b border-line/70 px-6 py-4 last:border-0"><div><p className="font-medium">{title}</p><p className="mt-0.5 text-[13px] text-muted">{text}</p></div>{children}</div>;
 
-const EMAILS = [["approvals", "Requests waiting for approval", "When a passenger request needs a decision"], ["policies", "Policy changes", "When someone creates, edits or deactivates a policy"], ["weekly", "Weekly summary", "Requests, refunds and response times from the past week"]] as const;
+const EMAILS = [["policies", "Policy changes", "When someone creates, edits or deactivates a policy"], ["weekly", "Weekly summary", "Requests, refunds and response times from the past week"]] as const;
 
 function Preferences({ start }: { start: MySettings }) {
   const { f, set, submit, actions } = useDraft(start, "Your preferences were saved.");
@@ -36,10 +36,10 @@ function Preferences({ start }: { start: MySettings }) {
     <form onSubmit={submit}>
       <Card><CardTitle>My Account</CardTitle><dl className="grid gap-5 p-6 sm:grid-cols-3"><Info label="Full Name">{staff().name}</Info><Info label="Role">{staff().role}</Info><Info label="Airline">{staff().airline || brand.name}</Info></dl><p className="border-t border-line/70 px-6 py-3.5 text-[13px] text-muted">To change your name or role, ask an administrator to update you in User Management.</p></Card>
       <Card className="mt-5"><CardTitle>Display</CardTitle><div className="grid gap-5 p-6 sm:grid-cols-2">
-        <Select label="Start Page" hint="The page you see after you log in" options={Object.keys(START_PAGES)} value={f.start} onChange={(e) => set({ start: e.target.value })} />
-        <Select label="Side Menu" hint="Applies the next time you log in" options={["Icons and names", "Icons only"]} value={f.menu} onChange={(e) => set({ menu: e.target.value })} />
+        <Select label="Start Page" hint="The page you see after you log in on this device" options={Object.keys(START_PAGES)} value={f.start} onChange={(e) => set({ start: e.target.value })} />
+        <Select label="Side Menu" hint="Applies the next time you log in on this device" options={["Icons and names", "Icons only"]} value={f.menu} onChange={(e) => set({ menu: e.target.value })} />
       </div></Card>
-      <Card className="mt-5"><CardTitle>Email Me About</CardTitle>{EMAILS.map(([k, title, text]) => <Row key={k} title={title} text={text}><Toggle label={title} on={f[k]} onChange={(v) => set({ [k]: v })} /></Row>)}</Card>
+      <Card className="mt-5"><CardTitle>Email Me About</CardTitle><Row title="Requests waiting for approval" text="When a passenger request needs a decision"><Toggle label="Requests waiting for approval" on={f.approvals} onChange={(approvals) => set({ approvals })} /></Row>{EMAILS.map(([k, title, text]) => <Row key={k} title={title} text={text}><span className="shrink-0 text-[13px] text-muted">Not available yet</span></Row>)}</Card>
       {actions}
     </form>
   );
@@ -54,7 +54,6 @@ function Password() {
     save(async () => {
       if (f.next === f.now) throw new Error("Your new password must be different from the current one.");
       checkPassword(f.next, f.again);
-      if (!live()) throw new Error("This is sample data, so there is no password to change.");
       await changePassword(f.now, f.next);
       setF({ now: "", next: "", again: "" });
       toast("Your password was changed.");
@@ -79,12 +78,11 @@ function General({ start }: { start: AirlineSettings }) {
   return (
     <form onSubmit={submit}>
       <Card><CardTitle>Region and Format</CardTitle><div className="grid gap-5 p-6 sm:grid-cols-2">
-        <Select label="Time Zone" options={["Kigali (GMT+2)", "Lagos (GMT+1)", "London (GMT)", "Dubai (GMT+4)"]} value={f.zone} onChange={(e) => set({ zone: e.target.value })} />
-        <Select label="Date Format" options={["27 Dec 2026", "27/12/2026", "12/27/2026", "2026-12-27"]} value={f.dates} onChange={(e) => set({ dates: e.target.value })} />
-        <Select label="Currency" options={["Nigerian naira (₦)", "Rwandan franc (RF)", "US dollar ($)", "Euro (€)", "British pound (£)"]} value={f.currency} onChange={(e) => set({ currency: e.target.value })} />
+        <dl className="contents"><Info label="Time Zone">{f.zone}</Info><Info label="Currency">{f.currency}</Info></dl>
+        <Select label="Date Format" options={["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"]} value={f.dates} onChange={(e) => set({ dates: e.target.value })} />
       </div></Card>
-      <Card className="mt-5"><CardTitle>Security</CardTitle><div className="grid gap-5 p-6 sm:grid-cols-2"><Select label="Sign Out Automatically" hint="After this long with no activity" options={["15 minutes", "30 minutes", "1 hour", "4 hours"]} value={f.signOut} onChange={(e) => set({ signOut: e.target.value })} /></div></Card>
-      <p className="mt-4 text-[13px] text-muted">These settings apply to everyone at {brand.name}.</p>
+      <Card className="mt-5"><CardTitle>Security</CardTitle><div className="grid gap-5 p-6 sm:grid-cols-2"><Select label="Sign Out Automatically" hint="After this long with no activity on this device" options={["15 minutes", "30 minutes", "1 hour", "4 hours"]} value={f.signOut} onChange={(e) => set({ signOut: e.target.value })} /></div></Card>
+      <p className="mt-4 text-[13px] text-muted">Skygrit sets the time zone and currency for {brand.name}.</p>
       {actions}
     </form>
   );

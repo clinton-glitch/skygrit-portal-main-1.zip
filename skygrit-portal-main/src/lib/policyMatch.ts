@@ -1,12 +1,12 @@
-import { generalName } from "./clientRules";
+import { ANY_CABIN, EVERYONE, generalName } from "./clientRules";
 import type { Client, Policy } from "../types";
 
 const REGULAR = { unit: "Commercial", type: "Direct Sales", category: "Non-Corporate", fares: "Regular" };
 
-/* The active policy for a flight type, cabin and client. A policy made for the client wins, then one for its kind of client,
-   then the regular policy that covers everyone else. The server makes the final choice when a request is submitted. */
-export function findPolicy(policies: Policy[], route: string, cabin: string, client?: Client) {
-  const fits = policies.filter((p) => p.status === "Active" && p.route === route && p.cabin === cabin);
-  const names = [...(client ? [client.name, generalName(client)] : []), generalName(REGULAR)];
-  return names.map((n) => fits.find((p) => p.client === n)).find(Boolean);
+/* The active policy for a flight type, cabin and client. The highest priority wins, then a policy made for the client,
+   then one for its kind of client, then one for everyone. The server makes the final choice when a request is submitted. */
+export function findPolicy(policies: Policy[], route: string, cabin: string, client?: Client, disruption?: string) {
+  const names = [...(client ? [client.name, generalName(client)] : []), generalName(REGULAR), EVERYONE];
+  return policies.filter((p) => p.status === "Active" && p.route === route && (p.cabin === cabin || p.cabin === ANY_CABIN) && names.includes(p.client) && (!p.disruption || p.disruption === disruption))
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || names.indexOf(a.client) - names.indexOf(b.client) || Number(a.cabin === ANY_CABIN) - Number(b.cabin === ANY_CABIN))[0] as Policy | undefined;
 }

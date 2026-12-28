@@ -21,7 +21,7 @@ export default function Audit() {
   if (!data) return <Loading error={error} retry={reload} />;
 
   const users = data.users.filter((u) => u.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const user = chosen || data.users[0].name;
+  const user = chosen || (data.users[0]?.name ?? "");
   const entries = data.entries.filter((e) => e.user === user && (tab === "User Activity Log" || e.kind === "policy"));
   const at = Math.min(page, Math.max(0, Math.ceil(entries.length / size) - 1));
   const days = new Map<string, Entry[]>();
@@ -29,7 +29,7 @@ export default function Audit() {
 
   return (
     <>
-      <PageHeader title="Audit Trail" sub="Track all logged activities here"><Button onClick={() => downloadCsv(`skygrit-audit-${user.toLowerCase().replace(/\W+/g, "-")}`, ["User", "Activity", "Description", "Time Logged"], entries.map((e) => [e.user, e.activity, e.description, e.at]))}><Download className="size-4" aria-hidden />Download Report</Button></PageHeader>
+      <PageHeader title="Audit Trail" sub="The latest 500 activities"><Button onClick={() => downloadCsv(`skygrit-audit-${user.toLowerCase().replace(/\W+/g, "-")}`, ["User", "Activity", "Description", "Time Logged"], entries.map((e) => [e.user, e.activity, e.description, e.at]))}><Download className="size-4" aria-hidden />Download Report</Button></PageHeader>
       <Tabs items={TABS} value={tab} onChange={(t) => { setTab(t); setPage(0); }} />
       <Card className="mt-3 p-5 sm:p-6">
         <SearchBox placeholder="Search by user name" value={search} onChange={setSearch} className="sm:w-96" />
@@ -47,7 +47,7 @@ export default function Audit() {
                 </section>
               );
             })}
-            {!days.size && <p className="px-6 py-16 text-center text-muted">No {tab === "Policy Activity Log" ? "policy " : ""}activity logged for {user} yet.</p>}
+            {!days.size && <p className="px-6 py-16 text-center text-muted">No {tab === "Policy Activity Log" ? "policy " : ""}activity logged{user && ` for ${user}`} yet.</p>}
           </div>
         </div>
         <div className="-mx-6"><Pager page={at} size={size} total={entries.length} onPage={setPage} onSize={setSize} /></div>
