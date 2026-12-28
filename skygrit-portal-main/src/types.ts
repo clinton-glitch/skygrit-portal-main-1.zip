@@ -35,8 +35,8 @@ export interface Dashboard {
 export interface Client {
   id: string; name: string; account: string; email: string; type: string; unit: string; category: string; fares: string; updated: string; status: string;
   workflow: { options: string[]; mode: "semi" | "full"; involuntary: boolean; voluntary: boolean; retry: "manual" | "automated" | "both" };
-  /* Options the airline has switched off for every passenger. Only the server sends these. */
-  offForAll?: string[];
+  /* What limits an option once it is ticked. hidden is true when no passenger of this client can see it. */
+  limits?: Record<string, { text: string; hidden: boolean }>;
 }
 export interface Unit { id: string; name: string; code: string; clients: number; description: string; status: "Active" | "Inactive" }
 export interface User { id: string; name: string; email: string; role: string; status: "Active" | "Inactive" | "Invited" | "Locked" }

@@ -5,7 +5,6 @@ import { useToast } from "../components/toast";
 import { BackLink, Button, ButtonLink, Card, FormError, Input, Loading, PageHeader, Select } from "../components/ui";
 import { api } from "../lib/api";
 import { generalName, isGeneral, startingOptions } from "../lib/clientRules";
-import { live } from "../lib/http";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
 import type { Client, Unit } from "../types";
@@ -32,7 +31,7 @@ function Form({ client, clients, units }: { client?: Client; clients: Client[]; 
     e.preventDefault();
     save(async () => {
       if (clients.some((c) => c.id !== client?.id && c.name.toLowerCase() === name.toLowerCase())) throw new Error(`${name} is already in the client list.`);
-      const body = { name, type: f.type, unit: f.unit, category, account: (corporate && f.account.trim()) || "-", fares: individual ? f.fares : "-", email: general && individual && !live() ? "-" : f.email };
+      const body = { name, type: f.type, unit: f.unit, category, account: (corporate && f.account.trim()) || "-", fares: individual ? f.fares : "-", email: f.email };
       const saved = client ? await api.put<Client>(`/clients/${client.id}`, body)
         : await api.post<Client>("/clients", { ...body, workflow: { options: startingOptions(f.type, category), mode: "semi", involuntary: true, voluntary: true, retry: "manual" } });
       toast(client ? "Your changes were saved." : `${saved.name} was added.`);
@@ -55,7 +54,7 @@ function Form({ client, clients, units }: { client?: Client; clients: Client[]; 
             <Select className={soft} label="Business Unit" placeholder="Select Unit (e.g. Commercial)" options={units.filter((u) => u.status === "Active" || u.name === f.unit).map((u) => u.name)} value={f.unit} onChange={set("unit")} required />
             <Select className={soft} label="Type" placeholder="Select Sales Type (e.g. Indirect Sales)" options={["Direct Sales", "Indirect Sales"]} value={f.type} onChange={set("type")} required />
             {f.type && <Select className={soft} label="Category" placeholder="Select Category (e.g. Corporate)" options={f.type === "Indirect Sales" ? ["Corporate"] : ["Corporate", "Non-Corporate"]} value={category} onChange={set("category")} required hint={f.type === "Indirect Sales" ? "Indirect sales clients are always corporate." : undefined} />}
-            {general && (corporate || (individual && live())) && <Input className={soft} label="Primary Email Address" type="email" placeholder="michelle@example.com" value={f.email} onChange={set("email")} required />}
+            {general && (corporate || individual) && <Input className={soft} label="Primary Email Address" type="email" placeholder="michelle@example.com" value={f.email} onChange={set("email")} required />}
             {corporate && <Input className={soft} label="Internal Account" placeholder="e.g., WKN12345" value={f.account} onChange={set("account")} required />}
             {individual && <Select className={soft} label="Fares" placeholder="Select fares" options={!f.fares || FARES.includes(f.fares) ? FARES : [f.fares, ...FARES]} value={f.fares} onChange={set("fares")} required />}
           </div>

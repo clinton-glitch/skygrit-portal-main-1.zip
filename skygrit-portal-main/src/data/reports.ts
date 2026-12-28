@@ -1,5 +1,5 @@
 /* The shape of a report page. The figures come from serverReports.ts. */
-export type StatTuple = [label: string, value: string, change: string, good: boolean, icon: string, tone: "blue" | "green" | "yellow" | "red"];
+export type StatTuple = [label: string, value: string, icon: string, tone: "blue" | "green" | "yellow" | "red"];
 type Block =
   | { kind: "units"; title: string; units: { name: string; badge?: string; items: [label: string, value: string, color?: string][] }[] }
   | { kind: "table"; title: string; head: string[]; rows: string[][]; filter?: { column: number; options: string[] }; more?: string };

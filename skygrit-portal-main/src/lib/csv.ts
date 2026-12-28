@@ -2,13 +2,13 @@ import { ROUTES } from "./clientRules";
 import type { Client, ListItem, Passenger } from "../types";
 
 export const DISRUPTIONS: Record<string, string> = { CANCELLATION: "Cancellation", DELAY: "Delay", SCHEDULE_CHANGE: "Schedule Change", MISSED_CONNECTION: "Missed Connection", DENIED_BOARDING: "Denied Boarding" };
-const NEEDED = ["pnr", "first_name", "last_name", "flight_number", "departure_airport", "arrival_airport", "scheduled_departure", "disruption_type"];
-export const COLUMNS = [...NEEDED, "ticket_number", "email", "phone", "cabin_type", "ticket_class", "route_type", "client_id"];
-export const EXAMPLE = ["ABC123", "Jane", "Example", "WB554", "NBO", "KGL", "2027-01-26 14:45", "CANCELLATION", "230-0000000001", "jane@example.com", "+254700000000", "Economy", "Y", "International", "CL-10001"];
+const NEEDED = ["pnr", "first_name", "last_name", "flight_number", "departure_airport", "arrival_airport", "scheduled_departure", "disruption_type", "cabin_type"];
+export const COLUMNS = [...NEEDED, "ticket_number", "email", "phone", "ticket_class", "route_type", "client_id"];
+export const EXAMPLE = ["ABC123", "Jane", "Example", "WB554", "NBO", "KGL", "2027-01-26 14:45", "CANCELLATION", "Economy", "230-0000000001", "jane@example.com", "+254700000000", "Y", "International", "CL-10001"];
 const MOST_ROWS = 5000;
 
 /* Splits a CSV file into rows. Handles quoted cells with commas, quotes and line breaks in them. */
-export function parseCsv(text: string) {
+function parseCsv(text: string) {
   const rows: string[][] = [];
   let row: string[] = [], cell = "", quoted = false;
   const src = text.replace(/^\ufeff/, "");

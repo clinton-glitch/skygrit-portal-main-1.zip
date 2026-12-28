@@ -8,7 +8,6 @@ import { api } from "../lib/api";
 import { COLUMNS, DISRUPTIONS, EXAMPLE, EXTRA, readPassengers } from "../lib/csv";
 import type { NewPassenger, RowError } from "../lib/csv";
 import { downloadCsv } from "../lib/format";
-import { live } from "../lib/http";
 import { policyRef } from "../lib/clientRules";
 import { findPolicy } from "../lib/policyMatch";
 import { useData } from "../lib/useData";
@@ -44,7 +43,7 @@ function UploadModal({ onClose, onSaved }: { onClose: () => void; onSaved: (m: s
 
   return (
     <Modal title="Upload Disrupted Passengers" onClose={onClose}>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-field px-4 py-3"><p className="text-[13px] text-ink-2">Start from the template so the headings match.</p><button type="button" onClick={() => downloadCsv("disrupted-passengers-template", live() ? [...COLUMNS, ...EXTRA] : COLUMNS, [live() ? [...EXAMPLE.slice(0, 11), "", "", "International", ""] : EXAMPLE])} className="font-medium text-brand hover:underline">Download template</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-field px-4 py-3"><p className="text-[13px] text-ink-2">Start from the template so the headings match.</p><button type="button" onClick={() => downloadCsv("disrupted-passengers-template", [...COLUMNS, ...EXTRA], [[...EXAMPLE.slice(0, 11), "", "", "International", ""]])} className="font-medium text-brand hover:underline">Download template</button></div>
       <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void pick(e.dataTransfer.files[0]); }} className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[#c3c9ce] px-4 py-8 text-center hover:border-brand has-focus-visible:outline-2 has-focus-visible:outline-brand">
         <input type="file" accept=".csv" aria-label="Passenger file" disabled={!lists || !clients} className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
         {name ? <FileSpreadsheet className="size-7 text-brand" aria-hidden /> : <Upload className="size-7 text-brand" aria-hidden />}

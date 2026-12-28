@@ -7,7 +7,7 @@ import { RESOLUTIONS, isGeneral } from "./clientRules";
 import { download, http, open, serverUser } from "./http";
 import type { ApiError } from "./http";
 import { messages } from "./serverMessages";
-import { policies } from "./serverPolicies";
+import { paidCabins, policies } from "./serverPolicies";
 import { reports } from "./serverReports";
 import { settings } from "./serverSettings";
 import { staff } from "./serverStaff";
@@ -36,14 +36,30 @@ export const toClient = (c: ApiClient): Client => ({
   fares: FARES[c.fares ?? "NONE"] ?? "-", updated: stamp(c.updatedAt).slice(0, 10), status: onOff(c.status), workflow: { options: chosen(c.resolutionOptions), mode: "semi", involuntary: true, voluntary: true, retry: "manual" },
 });
 const flowPath = (id: string) => (id === "default" ? "/workflows/default" : `/clients/${number(id)}/workflow`);
-/* Options switched off for every passenger, whatever a client's own settings say. */
-const offForAll = async () => (await http<{ category: string; status: string }[]>("/disruption-options")).filter((o) => o.status !== "ACTIVE").map((o) => words(o.category));
+/* A ticked option still doesn't reach a passenger when it is off for the whole airline, isn't offered for their kind of disruption,
+   or has no active policy that pays. This says so next to the option. */
+async function limits(clientId: number | null): Promise<Client["limits"]> {
+  const [options, paid] = await Promise.all([http<{ category: string; status: string; disruptionTypes: string[] | null }[]>("/disruption-options"), paidCabins(clientId)]);
+  const out: NonNullable<Client["limits"]> = {};
+  for (const { category, status, disruptionTypes } of options) {
+    const cabins = category === "REFUND" ? paid.refund : category === "COMPENSATION" ? paid.compensation : null;
+    const only = [
+      ...(cabins ? [`${cabins.join(" and ")} cabin only`] : []),
+      ...(disruptionTypes?.length ? [`${disruptionTypes.map((t) => DISRUPTIONS[t] ?? words(t)).join(" and ")} only`] : []),
+    ];
+    if (status !== "ACTIVE") out[words(category)] = { text: "Off for all passengers", hidden: true };
+    else if (cabins && !cabins.length) out[words(category)] = { text: "Hidden from passengers: no active policy pays it", hidden: true };
+    else if (only.length) out[words(category)] = { text: only.join(". "), hidden: false };
+  }
+  return out;
+}
 
 async function client(id: string): Promise<Client> {
-  const [flow, off] = await Promise.all([http<ApiWorkflow>(flowPath(id)), offForAll().catch(() => [])]);
-  if (id === "default") return { id, name: "Passengers without a client", account: "-", email: "-", type: "-", unit: "-", category: "-", fares: "-", updated: "-", status: "Active", workflow: toWorkflow(flow, flow.resolutionOptions), offForAll: off };
+  const everyone = id === "default";
+  const [flow, found] = await Promise.all([http<ApiWorkflow>(flowPath(id)), limits(everyone ? null : Number(number(id))).catch(() => undefined)]);
+  if (everyone) return { id, name: "Passengers without a client", account: "-", email: "-", type: "-", unit: "-", category: "-", fares: "-", updated: "-", status: "Active", workflow: toWorkflow(flow, flow.resolutionOptions), limits: found };
   const c = await http<ApiClient>(`/clients/${number(id)}`);
-  return { ...toClient(c), workflow: toWorkflow(flow, c.resolutionOptions), offForAll: off };
+  return { ...toClient(c), workflow: toWorkflow(flow, c.resolutionOptions), limits: found };
 }
 /* The page doesn't show the approval levels, so the ones already set are sent back unchanged. */
 async function saveWorkflow(id: string, w: Client["workflow"]) {
@@ -67,7 +83,7 @@ async function clientBody(f: Omit<Client, "id">) {
 /* ---- Business units */
 interface ApiUnit { id: number; name: string; code: string; description: string | null; status: string; clientCount: number }
 const toUnit = (u: ApiUnit): Unit => ({ id: `BU-${u.id}`, name: u.name, code: u.code, clients: u.clientCount, description: u.description ?? "", status: onOff(u.status) });
-export const units = async () => (await all<ApiUnit>("/business-units")).map(toUnit);
+const units = async () => (await all<ApiUnit>("/business-units")).map(toUnit);
 
 /* ---- Disrupted passengers */
 interface ApiPassenger { id: string; pnr: string; ticketNumber: string; ticketGenerated: boolean; firstName: string; lastName: string; email: string | null; phone: string | null; flightNumber: string; departureAirport: string; arrivalAirport: string; scheduledDeparture: string; disruptionType: string; cabinType: string | null; ticketClass: string | null; routeType: string | null; clientId: number | null; status: string; updatedAt: string }
@@ -200,7 +216,7 @@ async function decide(id: string, { action, value, comment = "" }: { action: "ap
 /* ---- Dashboard */
 interface Card { value: number; changePercent: number | null }
 interface ApiDashboard { cards: { totalRefunds: Card; totalCancellations: Card; settled: { currency: string; amountMinor: number; changePercent: number | null }[] }; awaitingApprovalNow: number; pendingApprovals: ApiSummary[]; recentActivity: { action: string; title: string; summary: string; at: string }[] }
-export async function dashboard(): Promise<Dashboard> {
+async function dashboard(): Promise<Dashboard> {
   const d = await http<ApiDashboard>("/dashboard"), paid = d.cards.settled.find((s) => s.currency === serverUser()?.tenant.defaultCurrency);
   const kind = (action: string): Activity["kind"] => (/DECLINE|CANCEL|FAIL/.test(action) ? "cancel" : /POLICY/.test(action) ? "policy" : "other");
   return {

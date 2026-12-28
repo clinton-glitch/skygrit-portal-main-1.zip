@@ -12,12 +12,6 @@ export function below(cabins: ListItem[], cabin: string) {
   return at === undefined ? [] : cabins.filter((c) => c.active && c.order < at).map((c) => c.label).reverse();
 }
 
-/* The policies that a new cabin order would turn upside down: an upgrade that would become a downgrade, or the other way round. */
-export const upsideDown = (policies: Policy[], cabins: ListItem[]) => policies.filter((p) => {
-  const from = level(cabins, p.cabin) ?? 0, to = (cabin: string) => level(cabins, cabin);
-  return p.reprotection.upgrades.some((x) => (to(x.to) ?? Infinity) <= from) || p.reprotection.downgrades.some((x) => (to(x.to) ?? 0) >= from);
-});
-
 /* Checks the cabin changes before a policy is saved. */
 export function checkCabins(r: Policy["reprotection"], cabin: string): Pick<Policy["reprotection"], "upgrades" | "downgrades"> {
   const seen = new Set<string>();

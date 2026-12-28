@@ -7,7 +7,6 @@ import { useToast } from "../components/toast";
 import { BackLink, Button, Card, CardTitle, Chip, FormError, Info, Input, Loading, Modal, ModalActions, PageHeader, StatusDot, TextArea } from "../components/ui";
 import { api } from "../lib/api";
 import { policyRef } from "../lib/clientRules";
-import { live } from "../lib/http";
 import { openDocument } from "../lib/server";
 import { naira } from "../lib/format";
 import { useData } from "../lib/useData";
@@ -107,7 +106,7 @@ export default function RequestDetails() {
               </div>
             </Card>
           )}
-          {r.documents.length > 0 && <Card><CardTitle>Supporting Documents</CardTitle><ul className="space-y-3 p-6">{r.documents.map((d, i) => <li key={i} className="flex items-center gap-3 rounded-lg bg-field px-4 py-3"><FileText className="size-4 shrink-0 text-ink-2" aria-hidden /><div className="min-w-0 flex-1"><p className="truncate font-medium">{d.name}</p><p className="text-xs text-muted">{d.size} • Uploaded on {d.at}</p></div><button type="button" onClick={() => { if (live()) openDocument(r.id, d).catch((e: Error) => toast(e.message, true)); else toast("This is sample data, so there is no file to open.", true); }} className="font-medium text-brand hover:underline">View</button></li>)}</ul></Card>}
+          {r.documents.length > 0 && <Card><CardTitle>Supporting Documents</CardTitle><ul className="space-y-3 p-6">{r.documents.map((d, i) => <li key={i} className="flex items-center gap-3 rounded-lg bg-field px-4 py-3"><FileText className="size-4 shrink-0 text-ink-2" aria-hidden /><div className="min-w-0 flex-1"><p className="truncate font-medium">{d.name}</p><p className="text-xs text-muted">{d.size} • Uploaded on {d.at}</p></div><button type="button" onClick={() => { openDocument(r.id, d).catch((e: Error) => toast(e.message, true)); }} className="font-medium text-brand hover:underline">View</button></li>)}</ul></Card>}
         </div>
         <div className="space-y-5">
           <ArrangementCard request={r} onDone={arranged} />

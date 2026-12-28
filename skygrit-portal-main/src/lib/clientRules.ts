@@ -4,7 +4,7 @@
 export const RESOLUTIONS = ["Refund", "Rebooking", "Reprotection", "Compensation", "Accommodation"];
 export const ROUTES = ["Domestic", "International", "Regional"];
 
-/* A policy with no client or no cabin covers all of them. */
+/* A policy with no client covers everyone, with or without a client. Older policies on the server can also have no cabin; new ones always have one. */
 export const EVERYONE = "Every passenger", ANY_CABIN = "Any cabin";
 /* One server policy holds all three flight types, so its ID in the portal ends with "~" and the flight type. This is the part staff see. */
 export const policyRef = (id: string) => id.split("~")[0];

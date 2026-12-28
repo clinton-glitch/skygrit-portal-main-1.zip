@@ -6,13 +6,11 @@ import { TYPE_COLUMNS } from "../lib/requestTypeColumns";
 import { useToast } from "../components/toast";
 import { Button, Card, Check, Chip, DateRange, Loading, Menu, MenuItem, PageHeader, Pager, SearchBox, StatusDot, Table, Tabs, boxTrigger } from "../components/ui";
 import { REQUEST_TABS, useTab } from "../lib/tabs";
-import { live } from "../lib/http";
 import { useData } from "../lib/useData";
 import { downloadCsv, inRange, naira } from "../lib/format";
 import type { RequestDetail } from "../types";
 
 const STATUSES = ["Pending", "Queue", "In Progress", "Review", "Approved", "Declined", "Cancelled"];
-const UNITS = ["Commercial", "Non-Commercial", "Others"];
 
 export default function Requests() {
   const [params, setParams] = useSearchParams();
@@ -48,7 +46,7 @@ export default function Requests() {
       <Card className="mt-8">
         <div className="no-print flex flex-wrap items-center gap-3 px-6 pt-5 pb-3">
           <Menu label="Filter" align="left" trigger={<span className={boxTrigger}><Filter className="size-4" aria-hidden />Filter<ChevronDown className="size-4" aria-hidden /></span>}>
-            {() => <div className="space-y-2.5 px-4 py-2"><p className="font-semibold">Status</p>{STATUSES.map((s) => <div key={s}><Check label={s} checked={statuses.includes(s)} onChange={() => setStatuses(flip(statuses, s))} /></div>)}<p className="pt-1 font-semibold">Business unit</p>{[...new Set([...(live() ? [] : UNITS), ...data.map((r) => r.unit)])].map((u) => <div key={u}><Check label={u} checked={units.includes(u)} onChange={() => { setUnits(flip(units, u)); setPage(0); }} /></div>)}</div>}
+            {() => <div className="space-y-2.5 px-4 py-2"><p className="font-semibold">Status</p>{STATUSES.map((s) => <div key={s}><Check label={s} checked={statuses.includes(s)} onChange={() => setStatuses(flip(statuses, s))} /></div>)}<p className="pt-1 font-semibold">Business unit</p>{[...new Set(data.map((r) => r.unit))].map((u) => <div key={u}><Check label={u} checked={units.includes(u)} onChange={() => { setUnits(flip(units, u)); setPage(0); }} /></div>)}</div>}
           </Menu>
           <SearchBox placeholder="Search by phone number" value={query} onChange={(v) => { setQuery(v); setPage(0); }} className="mr-auto sm:w-80" />
           <Button busy={loading} onClick={() => reload().then(() => toast("The list is up to date."))}>{!loading && <RefreshCw className="size-4" aria-hidden />}Refresh</Button>

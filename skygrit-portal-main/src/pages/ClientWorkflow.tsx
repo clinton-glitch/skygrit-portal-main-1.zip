@@ -5,7 +5,6 @@ import { useToast } from "../components/toast";
 import { BackLink, Button, Card, FormError, Loading, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { RESOLUTIONS } from "../lib/clientRules";
-import { live } from "../lib/http";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
 import type { Client } from "../types";
@@ -25,9 +24,9 @@ function Editor({ client }: { client: Client }) {
     <>
       <PageHeader title={`Workflow Configuration: ${client.name}`} sub={client.id === "default" ? "Used when a passenger isn't linked to a client" : "Define resolution options and workflows for this client"}><BackLink to={client.id === "default" ? "/clients" : `/clients/${client.id}`} /></PageHeader>
       <Card className="p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-lg font-semibold">Resolution Options</h2><p className="mt-1 text-[13px] text-muted">Select the resolution options available for this client type</p>{live() && <p className="mt-1 text-[13px] text-muted">Passengers see changes within a minute. Refund and Compensation also need an active policy.</p>}</div><Button look="primary" size="lg" busy={busy} onClick={() => save(async () => { await api.put(`/clients/${client.id}`, { workflow: w }); toast("Configuration saved."); })}>Save Configuration</Button></div>
+        <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-lg font-semibold">Resolution Options</h2><p className="mt-1 text-[13px] text-muted">Select the resolution options available for this client type</p><p className="mt-1 text-[13px] text-muted">Passengers see changes within a minute. Refund and Compensation also need an active policy that pays. <Link to="/policies" className="font-medium text-brand hover:underline">Go to Policies</Link></p></div><Button look="primary" size="lg" busy={busy} onClick={() => save(async () => { await api.put(`/clients/${client.id}`, { workflow: w }); toast("Configuration saved."); })}>Save Configuration</Button></div>
         <FormError>{error}</FormError>
-        <div className="mt-5 grid gap-4 border-b border-line pb-8 sm:grid-cols-3 xl:grid-cols-5">{RESOLUTIONS.map((o) => <Pick key={o} type="checkbox" name="options" title={o} on={w.options.includes(o)} onChange={() => flip(o)}>{client.offForAll?.includes(o) ? "Off for all passengers" : null}</Pick>)}</div>
+        <div className="mt-5 grid gap-4 border-b border-line pb-8 sm:grid-cols-3 xl:grid-cols-5">{RESOLUTIONS.map((o) => <Pick key={o} type="checkbox" name="options" title={o} on={w.options.includes(o)} onChange={() => flip(o)}>{w.options.includes(o) && client.limits?.[o]?.text}</Pick>)}</div>
         {!w.options.includes("Refund") ? <p className="mt-8 rounded-lg bg-field px-5 py-4 text-ink-2">Refund is off for this client, so there is no refund workflow to set up. Tick Refund above to configure it.</p> : <>
         <fieldset className="mt-8"><legend className="text-lg font-semibold">Refund Workflow</legend><p className="mt-1 text-[13px] text-muted">Configure the refund workflow process for this client</p>
           <div className="mt-5 grid gap-4 lg:grid-cols-2">
@@ -36,7 +35,7 @@ function Editor({ client }: { client: Client }) {
           </div>
         </fieldset>
         <h3 className="mt-7 mb-4 text-base font-semibold">Refund Display - Value and Breakdown</h3>
-        <div className="grid gap-4 lg:grid-cols-2"><Pick type="checkbox" name="show" title="Involuntary Cancellation" on={w.involuntary} onChange={() => setW({ ...w, involuntary: !w.involuntary })}>Airline-Initiated (e.g., flight cancellations, schedule changes)</Pick><Pick type="checkbox" name="show" title="Voluntary Cancellation" on={w.voluntary} disabled={live()} onChange={() => setW({ ...w, voluntary: !w.voluntary })}>{live() ? "Can't be changed yet" : "Customer-Initiated (e.g., passenger requests refund)"}</Pick></div>
+        <div className="grid gap-4 lg:grid-cols-2"><Pick type="checkbox" name="show" title="Involuntary Cancellation" on={w.involuntary} onChange={() => setW({ ...w, involuntary: !w.involuntary })}>Airline-Initiated (e.g., flight cancellations, schedule changes)</Pick><Pick type="checkbox" name="show" title="Voluntary Cancellation" on={w.voluntary} disabled onChange={() => setW({ ...w, voluntary: !w.voluntary })}>Can't be changed yet</Pick></div>
         <fieldset className="mt-7"><legend className="text-base font-semibold">Refund Retry Method</legend><p className="mt-1 mb-4 text-[13px] text-muted">Retry payment request beyond the airline's configured refund timeline</p>
           <div className="grid gap-4 sm:grid-cols-3">{([["manual", "Manual Retry", "By airline staff"], ["automated", "Automated Retry", "System-triggered"], ["both", "Both Methods", "Manual + Automated"]] as const).map(([v, t, d]) => <label key={v} className={box(w.retry === v, "py-4 text-center has-focus-visible:outline-2 has-focus-visible:outline-brand")}><input type="radio" name="retry" className="sr-only" checked={w.retry === v} onChange={() => setW({ ...w, retry: v })} /><span className="font-medium">{t}</span><span className="mt-1 block text-xs text-ink-2">{d}</span></label>)}</div>
         </fieldset>
