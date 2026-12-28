@@ -57,7 +57,7 @@ async function limits(clientId: number | null): Promise<Client["limits"]> {
 async function client(id: string): Promise<Client> {
   const everyone = id === "default";
   const [flow, found] = await Promise.all([http<ApiWorkflow>(flowPath(id)), limits(everyone ? null : Number(number(id))).catch(() => undefined)]);
-  if (everyone) return { id, name: "General", account: "-", email: "-", type: "-", unit: "-", category: "-", fares: "-", updated: "-", status: "Active", workflow: toWorkflow(flow, flow.resolutionOptions), limits: found };
+  if (everyone) return { id, name: "All clients", account: "-", email: "-", type: "-", unit: "-", category: "-", fares: "-", updated: "-", status: "Active", workflow: toWorkflow(flow, flow.resolutionOptions), limits: found };
   const c = await http<ApiClient>(`/clients/${number(id)}`);
   return { ...toClient(c), workflow: toWorkflow(flow, c.resolutionOptions), limits: found };
 }
