@@ -108,7 +108,7 @@ export const api = {
       const { ids } = body as { ids: string[] };
       const next = ids.map((x, i) => ({ ...portalData.lists.find((l) => l.id === x)!, order: i + 1 }));
       const hit = next[0]?.list === "Cabin Types" ? upsideDown(portalData.policies, next) : [];
-      if (hit.length) throw new Error(`This order would turn an upgrade into a downgrade, or the other way round, in ${hit.map((p) => p.id).join(", ")}. Remove that upgrade or downgrade in Policy Management first.`);
+      if (hit.length) throw new Error(`Can't move it. First remove its upgrade or downgrade in ${hit.map((p) => p.id).join(", ")}.`);
       for (const x of next) portalData.lists.find((l) => l.id === x.id)!.order = x.order;
       return reply(portalData.lists);
     }

@@ -10,11 +10,12 @@ import { Button, Card, CardTitle, Chip, FormError, Input, Loading, Modal, ModalA
 
 /* The choices offered in dropdowns. Only ticket classes and cabins need a short code from staff. */
 const LISTS: { name: string; one: string; text: string; code?: string; example: string }[] = [
-  { name: "Ticket Classes", one: "Ticket Class", text: "Used on tickets, in policies and in passenger uploads", code: "e.g. Y", example: "e.g. Yanky" },
-  { name: "Cabin Types", one: "Cabin Type", text: "The highest cabin is at the top. Moving a passenger to a cabin above is an upgrade, and to one below is a downgrade.", example: "e.g. Premium Economy" },
-  { name: "Refund Reasons", one: "Refund Reason", text: "What passengers can choose when they ask for a refund, once a policy sets what the reason pays", example: "e.g. Visa refused" },
+  { name: "Ticket Classes", one: "Ticket Class", text: "Used in policies and uploads", code: "e.g. Y", example: "e.g. Yanky" },
+  { name: "Cabin Types", one: "Cabin Type", text: "Highest cabin first", example: "e.g. Premium Economy" },
+  { name: "Refund Reasons", one: "Refund Reason", text: "Shown to passengers when a policy pays for them", example: "e.g. Visa refused" },
   { name: "Notification Categories", one: "Notification Category", text: "Used to group message templates", example: "e.g. Flight updates" },
 ];
+const LOWEST = "None (lowest cabin)";
 const codeFrom = (label: string) => label.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 function ItemModal({ spec, item, all, onClose, onSaved }: { spec: (typeof LISTS)[0]; item?: ListItem; all: ListItem[]; onClose: () => void; onSaved: (m: string) => void }) {
@@ -24,7 +25,8 @@ function ItemModal({ spec, item, all, onClose, onSaved }: { spec: (typeof LISTS)
   /* A new cabin needs a place, because its level decides upgrades and downgrades. */
   const cabins = spec.name === "Cabin Types" ? all.filter((x) => x.list === spec.name).sort((a, b) => a.order - b.order) : [];
   const [place, setPlace] = useState("");
-  const places = cabins.length ? [`Lowest, below ${cabins[0].label}`, ...cabins.map((c, i) => (i === cabins.length - 1 ? `Highest, above ${c.label}` : `Between ${c.label} and ${cabins[i + 1].label}`))] : [];
+  /* places[0] is the bottom. Every other one sits right above that cabin, so the new cabin lands between it and the next. */
+  const places = cabins.length ? [LOWEST, ...cabins.map((c) => c.label)] : [];
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save(async () => {
@@ -47,7 +49,7 @@ function ItemModal({ spec, item, all, onClose, onSaved }: { spec: (typeof LISTS)
       <form onSubmit={submit} className="space-y-5">
         <Input label="Name" required autoFocus maxLength={60} placeholder={spec.example} value={label} onChange={(e) => setLabel(e.target.value)} />
         {spec.code && <Input label="Code" required maxLength={32} placeholder={spec.code} disabled={!!item} value={code} onChange={(e) => setCode(e.target.value)} hint={item ? "A code can't be changed once it's in use." : "The short code printed on tickets and used in passenger files."} />}
-        {!item && places.length > 0 && <Select label="Level" required placeholder="Where does this cabin rank?" options={[...places].reverse()} value={place} onChange={(e) => setPlace(e.target.value)} hint="This decides what counts as an upgrade or a downgrade." />}
+        {!item && places.length > 0 && <Select label="Goes above" required placeholder="Select cabin" options={[...places].reverse()} value={place} onChange={(e) => setPlace(e.target.value)} />}
         <FormError>{error}</FormError>
         <ModalActions onCancel={onClose}><Button type="submit" look="primary" size="lg" busy={busy}>{item ? "Save" : "Add"}</Button></ModalActions>
       </form>
@@ -70,7 +72,7 @@ export default function ListsSettings() {
   };
   return (
     <>
-      <p className="mb-5 text-muted">These are the choices offered in dropdowns. Turn one off to stop it being used for anything new. Records that already use it stay as they are.</p>
+      <p className="mb-5 text-muted">Choices used across the portal. Turn one off to stop using it.</p>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         {LISTS.map((spec) => {
           const items = data.filter((x) => x.list === spec.name).sort((a, b) => a.order - b.order);
