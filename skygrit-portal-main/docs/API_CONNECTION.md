@@ -4,6 +4,8 @@
 - `src/lib/server.ts`: changes the pages' data to and from the server's.
 - `src/lib/api.ts`: decides what uses the server and what uses sample data (`src/lib/sample.ts`).
 
+Nobody can open the control panel without a staff account. The server checks the email and password, and every call after that.
+
 **Connected:** login, forgotten password, invitation links, change password, dashboard, requests, clients and their options, business units, disrupted passengers, and the lists in Settings.
 
 **Still sample data (the page says so):** policies, notifications, reports, users and roles, approval levels, audit trail, support, other settings.

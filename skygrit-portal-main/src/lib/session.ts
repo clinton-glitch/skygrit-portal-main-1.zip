@@ -1,9 +1,9 @@
 import { currentStaff, portalData } from "../mockData/portalData";
-import { serverLogout, serverUser } from "./http";
+import { live, serverLogout, serverUser } from "./http";
 import type { AirlineSettings } from "../types";
 
 /* Who may see the portal's pages. The session is shared by every tab in this browser and ends after the time set in
-   Settings, General, with no activity. The server's tokens are kept in http.ts. Without them the pages show sample data. */
+   Settings, General, with no activity. The server's tokens are kept in http.ts, and nobody is signed in without them. */
 const KEY = "skygrit-staff";
 const read = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return memory; } };
 let memory = 0; // used when the browser blocks storage
@@ -14,7 +14,7 @@ export function idleLimit() {
   const text = portalData.preferences.map((p) => (p as AirlineSettings).signOut).find(Boolean) ?? "30 minutes";
   return (Number.parseInt(text) || 30) * (/hour/.test(text) ? 3_600_000 : 60_000);
 }
-export const signedIn = () => { const last = read(); return last > 0 && Date.now() - last < idleLimit(); };
+export const signedIn = () => { const last = read(); return live() && last > 0 && Date.now() - last < idleLimit(); };
 export const signIn = () => write(Date.now());
 export const signOut = () => { write(0); serverLogout(); };
 /* Who is signed in. The sample staff member when nobody has really signed in. */

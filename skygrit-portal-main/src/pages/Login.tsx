@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import AuthShell from "../components/AuthShell";
 import { Button, FormError, Input, Labeled } from "../components/ui";
-import { dropTokens, serverLogin, wake } from "../lib/http";
+import { serverLogin, wake } from "../lib/http";
 import type { ApiError } from "../lib/http";
 import { signIn, signedIn } from "../lib/session";
 import { START_PAGES } from "../lib/tabs";
@@ -20,7 +20,6 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState("");
-  const skipped = useRef(false);
   useEffect(wake, []);
 
   /* Back to the page that was asked for, or the chosen start page. */
@@ -28,21 +27,15 @@ export default function Login() {
   if (signedIn()) return <Navigate to={from ?? home} replace />;
 
   const enter = () => { signIn(); navigate(from ?? home, { replace: true }); };
-  /* A staff account opens the real data. Any other email and password opens the sample data. */
+  /* The server checks every sign-in. Nobody gets in without a staff account. */
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true); setError(""); setSlow(false); skipped.current = false;
+    setBusy(true); setError(""); setSlow(false);
     const timer = setTimeout(() => setSlow(true), 5000);
-    let problem: ApiError | undefined;
-    try { await serverLogin(email, password); } catch (err) { problem = err as ApiError; }
-    clearTimeout(timer);
-    if (skipped.current) return dropTokens();
-    /* Real accounts that can't be used right now: locked, switched off or not activated. */
-    if (problem && ["86", "87", "91"].includes(problem.code)) { setError(problem.message); return setBusy(false); }
-    if (problem) dropTokens();
-    enter();
+    try { await serverLogin(email, password); clearTimeout(timer); return enter(); }
+    catch (err) { const { code, message } = err as ApiError; setError(code === "97" ? "Wrong email or password." : code === "91" ? "Your account isn't active yet. Use the link in your invitation." : message); }
+    clearTimeout(timer); setBusy(false);
   }
-  const skip = () => { skipped.current = true; dropTokens(); enter(); };
 
   return (
     <AuthShell title="Log in to Skygrit">
@@ -61,7 +54,7 @@ export default function Login() {
             </div>
           </div>
           <FormError>{error}</FormError>
-          {busy && slow && <p role="status" className="mt-4 rounded-lg bg-brand-soft px-4 py-3 text-[13px] text-ink-2">The server is starting. This can take a minute. <button type="button" onClick={skip} className="font-semibold text-brand underline">Open sample data now</button></p>}
+          {busy && slow && <p role="status" className="mt-4 rounded-lg bg-brand-soft px-4 py-3 text-[13px] text-ink-2">The server is starting. This can take a minute.</p>}
           <Button type="submit" look="primary" busy={busy} disabled={!email || !password} className="mt-8 h-14 w-full text-base">Log in</Button>
         </form>
     </AuthShell>

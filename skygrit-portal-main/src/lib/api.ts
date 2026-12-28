@@ -2,8 +2,8 @@ import { live } from "./http";
 import { sample } from "./sample";
 import { server } from "./server";
 
-/* Every page loads and saves through here. After a real sign-in the areas below use the Skygrit server, so changes reach passengers.
-   Everything else, and everything without a sign-in, uses the sample data in sample.ts, which resets when the page is refreshed.
+/* Every page loads and saves through here. The areas below use the Skygrit server, so changes reach passengers.
+   Everything else still uses the sample data in sample.ts, which resets when the page is refreshed.
    To connect another area, add it to server.ts and to these two lists. */
 const AREAS = ["clients", "units", "passengers", "lists", "requests", "dashboard"];
 const PAGES = [/^\/dashboard/, /^\/requests/, /^\/clients(?!\/approvals)/, /^\/passengers/, /^\/settings\/(lists|password)/, /^\/(manual|help)/];

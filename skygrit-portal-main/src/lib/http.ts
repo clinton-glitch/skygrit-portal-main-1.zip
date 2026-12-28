@@ -17,7 +17,7 @@ function read(): Tokens | null { try { return JSON.parse(localStorage.getItem(KE
 function write(t: Tokens | null) { memory = t; try { if (t) localStorage.setItem(KEY, JSON.stringify(t)); else localStorage.removeItem(KEY); } catch { /* memory is enough for this tab */ } }
 const keep = (r: TokenResponse) => write({ access: r.accessToken, refresh: r.refreshToken, user: r.user });
 
-/* True after a real sign-in. Without one the portal shows sample data. */
+/* True after a sign-in. */
 export const live = () => !!read();
 export const serverUser = () => read()?.user;
 export const dropTokens = () => write(null);

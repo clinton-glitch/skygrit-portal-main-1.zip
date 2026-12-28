@@ -4,8 +4,8 @@ import { HANDLERS } from "../data/arrangements";
 import { upsideDown } from "./cabins";
 import { policyName } from "./clientRules";
 
-/* Sample data: everything is kept in memory and resets when the page is refreshed. Used without a sign-in, and by the pages that
-   server.ts doesn't cover yet. */
+/* Sample data: everything is kept in memory and resets when the page is refreshed. Used by the pages that server.ts
+   doesn't cover yet. */
 
 type Item = { id: string } & Record<string, unknown>;
 const lists = portalData as unknown as Record<string, Item[]>;
