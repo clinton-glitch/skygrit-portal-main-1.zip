@@ -5,7 +5,7 @@ import { Check as Tick, CircleAlert, CircleCheck, CircleMinus, Download, Ellipsi
 import CabinChanges from "../components/CabinChanges";
 import Rate from "../components/Rate";
 import { useToast } from "../components/toast";
-import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
+import { Button, ButtonLink, Card, Check, Chip, Confirm, FormError, Info, Input, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, PlainSelect, SearchBox, Select, Tabs, TextArea } from "../components/ui";
 import { PARTNERS } from "../data/partners";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { CARE_TYPES } from "../data/careRules";
@@ -227,8 +227,9 @@ function Full({ id, onSaved }: { id: string; onSaved: (m: string) => void }) {
 }
 
 function DetailsModal({ p, busy, error, onSave, onClose }: { p: Policy; busy: boolean; error: string; onSave: (b: Partial<Policy>) => void; onClose: () => void }) {
+  const [name, setName] = useState(p.name);
   const [description, setDescription] = useState(p.description);
-  return <Modal title="Edit Policy" onClose={onClose}><form className="space-y-5" onSubmit={(e) => { e.preventDefault(); onSave({ description, summary: description }); }}><dl><Info label="Policy Name">{p.policyName}</Info></dl><TextArea label="Description" required value={description} onChange={(e) => setDescription(e.target.value)} /><FormError>{error}</FormError><ModalActions onCancel={onClose}><Button type="submit" look="primary" size="lg" busy={busy}>Save Changes</Button></ModalActions></form></Modal>;
+  return <Modal title="Edit Policy" onClose={onClose}><form className="space-y-5" onSubmit={(e) => { e.preventDefault(); onSave({ name: name.trim(), description, summary: description }); }}><Input label="Policy Name" required maxLength={120} pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} hint="Used for domestic, international and regional flights." /><TextArea label="Description" required value={description} onChange={(e) => setDescription(e.target.value)} /><FormError>{error}</FormError><ModalActions onCancel={onClose}><Button type="submit" look="primary" size="lg" busy={busy}>Save Changes</Button></ModalActions></form></Modal>;
 }
 
 export default function Policies() {
@@ -279,7 +280,7 @@ export function NewPolicy() {
   const [file, setFile] = useState("");
   const [bad, setBad] = useState("");
   const pick = (x?: File) => { if (!x) return; if (!/\.(svg|png|jpe?g|pdf|csv)$/i.test(x.name)) return setBad("Please choose an SVG, PNG, JPG, PDF or CSV file."); setBad(""); setFile(x.name); };
-  const submit = (e: FormEvent) => { e.preventDefault(); save(async () => { if (policies?.some((p) => p.policyName === name)) throw new Error("A policy for this cabin and client already exists. Open it and choose the flight type at the top."); const made = await api.post<Policy>("/policies", { ...f, clientId: pickClient?.id }); toast(`${name} was created.`); navigate(`/policies/${made.id}`); }); };
+  const submit = (e: FormEvent) => { e.preventDefault(); save(async () => { if (policies?.some((p) => p.route === f.route && p.cabin === f.cabin && p.client === f.client)) throw new Error("A policy for this cabin and client already exists. Open it and choose the flight type at the top."); const made = await api.post<Policy>("/policies", { ...f, clientId: pickClient?.id }); toast(`${name} was created.`); navigate(`/policies/${made.id}`); }); };
   return (
     <>
       <PageHeader title="Policy Management" sub="Manage system rules and configurations"><ButtonLink to="/policies" className="border-transparent! text-brand!">← Back</ButtonLink></PageHeader>

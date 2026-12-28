@@ -1,7 +1,7 @@
 import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import type { Policy } from "../types";
-import { ANY_CABIN, GENERAL, ROUTES, clientScope } from "./clientRules";
+import { ANY_CABIN, GENERAL, ROUTES, clientScope, policyName, storedName } from "./clientRules";
 import { DISRUPTIONS } from "./csv";
 import { ApiError, http } from "./http";
 import { flat, isFlat, rateNumber } from "./rate";
@@ -179,7 +179,8 @@ async function toPolicy(h: Header, route: string, rules?: Rules): Promise<Policy
     summary: h.description ?? "",
     description: h.description ?? "",
     updated: stamp(h.updatedAt).slice(0, 10),
-    policyName: [route, cabin, client].join("_"),
+    /* The name made at creation gets the flight type in front. A name typed by staff is shown as it is. */
+    policyName: h.name === storedName(cabin, client) ? policyName(route, cabin, client) : h.name,
     route,
     cabin,
     client,
@@ -348,8 +349,8 @@ async function save(id: string, body: Partial<Policy>) {
   const eligibility = body.matrix && !(sameClasses && same(next.matrix, now.matrix)) ? toEligible(next, code, rules) : null;
   const refund = body.refund && !(sameClasses && same(next.refund, now.refund)) ? toRules(next, code, rules) : null;
   const pay = body.compensation && !(sameClasses && same(next.compensation, now.compensation)) ? toPay(next, code, rules) : null;
-  if (body.description !== undefined && body.description !== now.description)
-    await http(at(id), send("PUT", header(h, { description: body.description })));
+  if (next.name !== now.name || next.description !== now.description)
+    await http(at(id), send("PUT", header(h, { name: next.name, description: next.description })));
   if (eligibility) await http(`${to}/eligibility`, send("PUT", { rows: eligibility }));
   if (refund) await http(`${to}/refund-rules`, send("PUT", { rows: refund }));
   if (pay) await http(`${to}/compensation`, send("PUT", pay));
@@ -396,7 +397,7 @@ export const policies: Record<string, Area> = {
         const h = await http<Header>(
           "/policies",
           send("POST", {
-            name: [cabin, client].join("_"),
+            name: storedName(cabin, client),
             description,
             cabinType,
             clientId: clientId ? Number(number(clientId)) : null,

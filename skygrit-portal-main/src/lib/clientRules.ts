@@ -17,6 +17,8 @@ const lower = (category: string) => category.replace("Non-Corporate", "Non-corpo
 export const generalName = (c: { unit: string; type: string; category: string; fares: string }) =>
   [`${PREFIX}${c.unit}`, c.type, lower(c.category), ...(c.category === "Non-Corporate" ? [c.fares] : [])].join("_");
 
+/* One policy on the server covers every flight type, so its stored name leaves the route out. */
+export const storedName = (cabin: string, client: string) => [cabin, client].join("_");
 export const policyName = (route: string, cabin: string, client: string) => [route, cabin, client].join("_");
 
 /* What each kind of client starts with. Staff can change it for any client. */
