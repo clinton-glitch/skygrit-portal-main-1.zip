@@ -1,10 +1,11 @@
 /* Sample data from the Figma file. Replace it with real data when the backend is ready. */
 import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
+import { passengers } from "./disruptedPassengers";
 import { startingCabinRates } from "../lib/cabins";
 import { generalName, policyName, startingOptions } from "../lib/clientRules";
 import { findPolicy } from "../lib/policyMatch";
-import type { Activity, AirlineSettings, AuditEntry, Channel, Client, Delivery, Field, ListItem, MySettings, Passenger, Policy, RequestDetail, Role, Section, Setting, Status, SupportRequest, Template, Trigger, Unit, User } from "../types";
+import type { Activity, AirlineSettings, AuditEntry, Channel, Client, Delivery, Field, ListItem, MySettings, Policy, RequestDetail, Role, Section, Setting, Status, SupportRequest, Template, Trigger, Unit, User } from "../types";
 
 export const currentStaff = { name: "Arike Motunde", first: "Arike", initials: "AM", role: "Admin Officer" };
 
@@ -327,16 +328,6 @@ const mySettings: MySettings = { id: "me", start: "Dashboard", menu: "Icons and 
 const airlineSettings: AirlineSettings = { id: "airline", zone: "Kigali (GMT+2)", dates: "27 Dec 2026", currency: "Nigerian naira (₦)", signOut: "30 minutes" };
 
 /* ------------------------------------------------- disrupted passengers and lists */
-
-const passengers: Passenger[] = ([
-  ["KT4821", "230-4410982210", "Aline", "Uwase", "aline.uwase@example.com", "+250780000101", "WB554", "NBO", "KGL", "2027-01-26 14:45", "Cancellation", "Economy", "Yanky"],
-  ["KT4821", "230-4410982211", "Eric", "Uwase", "", "", "WB554", "NBO", "KGL", "2027-01-26 14:45", "Cancellation", "Economy", "Yanky"],
-  ["MP7730", "230-5521098433", "Daniel", "Okoro", "daniel.okoro@example.com", "+2348000000102", "WB346", "KGL", "LOS", "2027-01-26 18:10", "Delay", "Business", "Bravo"],
-  ["RD2095", "230-6610984477", "Sofia", "Lindqvist", "sofia.lindqvist@example.com", "+46700000103", "WB743", "LHR", "KGL", "2027-01-27 20:30", "Schedule Change", "Economy", "Mike"],
-  ["HX6614", "230-7710984120", "Omar", "Haddad", "omar.haddad@example.com", "+971500000104", "WB568", "DXB", "KGL", "2027-01-27 02:15", "Missed Connection", "Economy", "X-Ray"],
-  ["QB3357", "230-8810984999", "Grace", "Mukamana", "grace.mukamana@example.com", "+250780000105", "WB461", "KGL", "JNB", "2027-01-28 09:05", "Denied Boarding", "Economy", "Yanky"],
-  ["VN1408", "230-9910984003", "Jean", "Nkurunziza", "jean.nkurunziza@example.com", "+250780000106", "WB601", "KGL", "KME", "2027-01-28 11:30", "Cancellation", "Economy", "Mike"],
-] as string[][]).map(([pnr, ticket, first, last, email, phone, flight, from, to, departs, disruption, cabin, ticketClass], i) => ({ id: `PAX-${i + 1}`, pnr, ticket, first, last, email, phone, flight, from, to, departs, disruption, cabin, ticketClass, status: i === 5 ? "Inactive" : "Active", updated: "2026-12-27", flightType: to === "KME" ? "Domestic" : "International", clientId: ["CL-10012", "CL-10012", "CL-10004", "CL-10001", "", "CL-10006", "CL-10005"][i] }));
 
 const lists: ListItem[] = ([
   ["Ticket Classes", CLASSES.map((c) => [c, c[0]])],
