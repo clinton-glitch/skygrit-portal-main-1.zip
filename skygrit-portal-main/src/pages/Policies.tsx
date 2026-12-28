@@ -11,7 +11,7 @@ import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import { CARE_TYPES } from "../data/careRules";
 import { api } from "../lib/api";
 import { checkCabins } from "../lib/cabins";
-import { ALL_CLIENTS, ANY_CABIN, ROUTES, clientScope, isGeneral, policyName, policyRef } from "../lib/clientRules";
+import { ANY_CABIN, GENERAL, ROUTES, clientScope, isGeneral, policyName, policyRef } from "../lib/clientRules";
 import { downloadCsv } from "../lib/format";
 import { SYMBOL, checkRate } from "../lib/rate";
 import { slug, useTab } from "../lib/tabs";
@@ -26,8 +26,8 @@ const TIMELINES = ["Instant", "Hourly", "Next day", "3 days", "7 days", "14 days
 const isTime = (label: string) => /^(Refund Timeline|Minimum|Maximum)/.test(label);
 const box = "h-9 w-full min-w-20 rounded-md border border-[#d9dde1] bg-white px-2.5 focus:border-brand focus:outline-none";
 const Rule = ({ children }: { children: ReactNode }) => <p className="flex gap-2.5 rounded-lg bg-brand-soft px-4 py-3 text-[13px] leading-5 text-ink-2"><InfoIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden /><span>{children}</span></p>;
-const PRIORITY = { one: "Highest (one client)", kind: "Middle (one kind of client)", all: "Lowest (all clients)" };
-const CLIENT_HINT = { one: "Highest priority. It is always used before any other policy.", kind: "Middle priority. A policy for one named client is used first.", all: "Includes passengers without a client. Used when no other policy fits." };
+const PRIORITY = { one: "Highest (one client)", kind: "Middle (one kind of client)", all: "Lowest (general)" };
+const CLIENT_HINT = { one: "Highest priority. It is always used before any other policy.", kind: "Middle priority. A policy for one named client is used first.", all: "Covers every client, and passengers without a client. Used when no other policy fits." };
 const swap = <T,>(list: T[], i: number, v: T) => list.map((x, j) => (j === i ? v : x));
 
 const Grid = ({ head, children }: { head: ReactNode[]; children: ReactNode }) => (
@@ -287,7 +287,7 @@ export function NewPolicy() {
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,966px)_minmax(260px,1fr)] 2xl:gap-[72px]">
         <Card className="p-6"><form onSubmit={submit} className="space-y-6">
           <div className="grid gap-5 sm:grid-cols-2"><Select label="Route" placeholder="Select" required options={ROUTES} value={f.route} onChange={(e) => setF({ ...f, route: e.target.value })} /><Select label="Cabin Type" placeholder="Select" required options={cabins} value={f.cabin} onChange={(e) => setF({ ...f, cabin: e.target.value })} /></div>
-          <Select label="Client" placeholder="Select" required options={[ALL_CLIENTS, ...names]} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} hint={f.client ? CLIENT_HINT[clientScope(f.client)] : "These come from Client Management."} />
+          <Select label="Client" placeholder="Select" required options={[GENERAL, ...names]} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} hint={f.client ? CLIENT_HINT[clientScope(f.client)] : "These come from Client Management."} />
           <div className="rounded-lg bg-brand-soft px-5 py-4" aria-live="polite"><p className="text-[13px] text-ink-2">Policy name (created for you)</p><p className="mt-1 font-semibold break-words">{name || <span className="font-normal text-muted">Choose a route, cabin type and client</span>}</p></div>
           <TextArea label="Description" placeholder="Enter policy description" rows={6} required value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
           <FormError>{error}</FormError>

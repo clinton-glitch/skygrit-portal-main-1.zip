@@ -1,7 +1,7 @@
 import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import type { Policy } from "../types";
-import { ALL_CLIENTS, ANY_CABIN, ROUTES, clientScope } from "./clientRules";
+import { ANY_CABIN, GENERAL, ROUTES, clientScope } from "./clientRules";
 import { DISRUPTIONS } from "./csv";
 import { ApiError, http } from "./http";
 import { flat, isFlat, rateNumber } from "./rate";
@@ -153,7 +153,7 @@ async function classesOf(rules?: Rules) {
 async function toPolicy(h: Header, route: string, rules?: Rules): Promise<Policy> {
   const classes = await classesOf(rules),
     cabin = h.cabinType ? (await labels("Cabin Types"))(h.cabinType) : ANY_CABIN,
-    client = h.clientName ?? ALL_CLIENTS;
+    client = h.clientName ?? GENERAL;
   const row = (c: string) => rules?.eligibility?.find((r) => r.ticketClass === c),
     pay = rules?.compensation;
   const refund: Policy["refund"] = {};
