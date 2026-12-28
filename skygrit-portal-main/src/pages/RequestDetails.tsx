@@ -6,6 +6,8 @@ import { ArrangementCard, CompleteModal } from "../components/Arrangement";
 import { useToast } from "../components/toast";
 import { BackLink, Button, Card, CardTitle, Chip, FormError, Info, Input, Loading, Modal, ModalActions, PageHeader, StatusDot, TextArea } from "../components/ui";
 import { api } from "../lib/api";
+import { live } from "../lib/http";
+import { openDocument } from "../lib/server";
 import { naira } from "../lib/format";
 import { useData } from "../lib/useData";
 import type { Field, RequestDetail } from "../types";
@@ -13,7 +15,7 @@ import type { Field, RequestDetail } from "../types";
 const Fields = ({ fields, two }: { fields: Field[]; two?: boolean }) => <dl className={`grid gap-x-6 gap-y-5 ${two ? "grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>{fields.map((f) => <Info key={f.label} label={f.label}>{f.value}</Info>)}</dl>;
 
 type Action = "approve" | "decline" | "review";
-const WORDS = { approve: ["Payment Update", "Approve", "approved and is now In Progress"], decline: ["Decline Approval?", "Decline", "declined"], review: ["Review Approval?", "Review", "sent for review"] };
+const WORDS = { approve: ["Payment Update", "Approve", "approved"], decline: ["Decline Approval?", "Decline", "declined"], review: ["Review Approval?", "Review", "sent for review"] };
 
 function ActionModal({ action, request, onDone, onClose }: { action: Action; request: RequestDetail; onDone: (r: RequestDetail) => void; onClose: () => void }) {
   const paid = action === "approve" && ["Cancellation", "Refund", "Compensation"].includes(request.type) && request.amount > 0;
@@ -75,7 +77,7 @@ export default function RequestDetails() {
             <Button className="w-[120px]" look="redOutline" onClick={() => setAction("decline")}><X className="size-4" aria-hidden />Decline</Button>
             <Button className="w-[120px]" look="primary" onClick={() => setAction("approve")}><Check className="size-4" aria-hidden />Approve</Button>
           </>}
-          {r.status === "In Progress" && r.processing && <Button look="primary" onClick={() => setStep(true)}><Check className="size-4" aria-hidden />Complete</Button>}
+          {r.status === "In Progress" && <Button look="primary" onClick={() => setStep(true)}><Check className="size-4" aria-hidden />Complete</Button>}
         </PageHeader>
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[1.06fr_1fr]">
@@ -84,7 +86,7 @@ export default function RequestDetails() {
           <Card><CardTitle>Client and Policy</CardTitle>
             <dl className="grid gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
               <Info label="Client ID">{r.clientId ? <Link to={`/clients/${r.clientId}`} className="text-brand hover:underline">{r.clientId}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info>
-              <Info label="Policy ID">{r.policyId ? <Link to={`/policies/${r.policyId}`} className="text-brand hover:underline">{r.policyId}</Link> : "-"}</Info>
+              <Info label="Policy ID">{r.policyId && live() ? r.policyId : r.policyId ? <Link to={`/policies/${r.policyId}`} className="text-brand hover:underline">{r.policyId}</Link> : "-"}</Info>
             </dl>
           </Card>
           {r.sections.map((s) => (
@@ -104,7 +106,7 @@ export default function RequestDetails() {
               </div>
             </Card>
           )}
-          {r.documents.length > 0 && <Card><CardTitle>Supporting Documents</CardTitle><ul className="space-y-3 p-6">{r.documents.map((d, i) => <li key={i} className="flex items-center gap-3 rounded-lg bg-field px-4 py-3"><FileText className="size-4 shrink-0 text-ink-2" aria-hidden /><div className="min-w-0 flex-1"><p className="truncate font-medium">{d.name}</p><p className="text-xs text-muted">{d.size} • Uploaded on {d.at}</p></div><button type="button" onClick={() => toast("File storage isn't connected yet, so this document can't be opened.", true)} className="font-medium text-brand hover:underline">View</button></li>)}</ul></Card>}
+          {r.documents.length > 0 && <Card><CardTitle>Supporting Documents</CardTitle><ul className="space-y-3 p-6">{r.documents.map((d, i) => <li key={i} className="flex items-center gap-3 rounded-lg bg-field px-4 py-3"><FileText className="size-4 shrink-0 text-ink-2" aria-hidden /><div className="min-w-0 flex-1"><p className="truncate font-medium">{d.name}</p><p className="text-xs text-muted">{d.size} • Uploaded on {d.at}</p></div><button type="button" onClick={() => { if (live()) openDocument(r.id, d).catch((e: Error) => toast(e.message, true)); else toast("This is sample data, so there is no file to open.", true); }} className="font-medium text-brand hover:underline">View</button></li>)}</ul></Card>}
         </div>
         <div className="space-y-5">
           <ArrangementCard request={r} onDone={arranged} />
@@ -123,7 +125,7 @@ export default function RequestDetails() {
         </div>
       </div>
       {step && <CompleteModal request={r} onClose={() => setStep(false)} onDone={arranged} />}
-      {action && <ActionModal action={action} request={r} onClose={() => setAction(null)} onDone={(next) => { setData(next); setAction(null); toast(`Request ${r.id} was ${WORDS[action][2]}.`); }} />}
+      {action && <ActionModal action={action} request={r} onClose={() => setAction(null)} onDone={(next) => { setData(next); setAction(null); toast(`Request ${r.id} was ${WORDS[action][2]}${action === "approve" ? ` and is now ${next.status === "Review" ? "waiting for the next approval" : next.status}` : ""}.`); }} />}
     </>
   );
 }

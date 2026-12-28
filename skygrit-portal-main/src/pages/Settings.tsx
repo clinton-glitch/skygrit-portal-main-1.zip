@@ -10,7 +10,8 @@ import { checkPassword } from "../lib/password";
 import { SETTINGS_TABS, START_PAGES, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
-import { currentStaff } from "../mockData/portalData";
+import { changePassword, live } from "../lib/http";
+import { staff } from "../lib/session";
 import type { AirlineSettings, MySettings } from "../types";
 
 /* Holds the edits to one settings record, and knows whether there is anything to save. */
@@ -33,7 +34,7 @@ function Preferences({ start }: { start: MySettings }) {
   const { f, set, submit, actions } = useDraft(start, "Your preferences were saved.");
   return (
     <form onSubmit={submit}>
-      <Card><CardTitle>My Account</CardTitle><dl className="grid gap-5 p-6 sm:grid-cols-3"><Info label="Full Name">{currentStaff.name}</Info><Info label="Role">{currentStaff.role}</Info><Info label="Airline">{brand.name}</Info></dl><p className="border-t border-line/70 px-6 py-3.5 text-[13px] text-muted">To change your name or role, ask an administrator to update you in User Management.</p></Card>
+      <Card><CardTitle>My Account</CardTitle><dl className="grid gap-5 p-6 sm:grid-cols-3"><Info label="Full Name">{staff().name}</Info><Info label="Role">{staff().role}</Info><Info label="Airline">{staff().airline || brand.name}</Info></dl><p className="border-t border-line/70 px-6 py-3.5 text-[13px] text-muted">To change your name or role, ask an administrator to update you in User Management.</p></Card>
       <Card className="mt-5"><CardTitle>Display</CardTitle><div className="grid gap-5 p-6 sm:grid-cols-2">
         <Select label="Start Page" hint="The page you see after you log in" options={Object.keys(START_PAGES)} value={f.start} onChange={(e) => set({ start: e.target.value })} />
         <Select label="Side Menu" hint="Applies the next time you log in" options={["Icons and names", "Icons only"]} value={f.menu} onChange={(e) => set({ menu: e.target.value })} />
@@ -53,7 +54,8 @@ function Password() {
     save(async () => {
       if (f.next === f.now) throw new Error("Your new password must be different from the current one.");
       checkPassword(f.next, f.again);
-      /* Connect the real password change here. Nothing is stored in this front-end version. */
+      if (!live()) throw new Error("You're using sample data. Log in with your staff account to change your password.");
+      await changePassword(f.now, f.next);
       setF({ now: "", next: "", again: "" });
       toast("Your password was changed.");
     });

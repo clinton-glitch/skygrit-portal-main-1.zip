@@ -18,7 +18,7 @@ export interface RequestDetail extends RequestRow {
   fare?: { base: number; taxes: number; fuel: number; service: number; ancillary: number; total: number };
   history: { title: string; by: string; at: string; result?: string; note?: string }[];
   messages: { from: "customer" | "staff"; text: string; at: string }[];
-  documents: { name: string; size: string; at: string }[];
+  documents: { id?: string; name: string; size: string; at: string }[];
   verification: { verifier: string; comment: string; at: string; approver?: string; approverComment?: string; approvedAt?: string } | null;
   /* Set once staff approve: who the request was sent to. Then what was arranged, or why it couldn't be done. */
   processing?: { handler: string; by: string; at: string };
@@ -27,12 +27,16 @@ export interface RequestDetail extends RequestRow {
 }
 export interface Dashboard {
   totals: { refunds: number; pending: number; cancellations: number; settled: number };
+  /* Percent against the 30 days before. Only the server sends these. */
+  changes?: { refunds: number | null; cancellations: number | null; settled: number | null };
   pending: RequestRow[];
   activity: Activity[];
 }
 export interface Client {
   id: string; name: string; account: string; email: string; type: string; unit: string; category: string; fares: string; updated: string; status: string;
   workflow: { options: string[]; mode: "semi" | "full"; involuntary: boolean; voluntary: boolean; retry: "manual" | "automated" | "both" };
+  /* Options the airline has switched off for every passenger. Only the server sends these. */
+  offForAll?: string[];
 }
 export interface Unit { id: string; name: string; code: string; clients: number; description: string; status: "Active" | "Inactive" }
 export interface User { id: string; name: string; email: string; role: string; status: "Active" | "Inactive" }
@@ -66,7 +70,7 @@ export interface Policy {
   compensation: { rows: { label: string; values: string[] }[]; applies: Record<string, boolean>; excluded: Record<string, boolean>; requirements: Record<string, boolean> };
   care: { label: string; after: string; values: boolean[] }[];
 }
-export interface Activity { kind: "cancel" | "policy"; title: string; text: string; at: string }
+export interface Activity { kind: "cancel" | "policy" | "other"; title: string; text: string; at: string }
 export interface AuditEntry { user: string; activity: string; description: string; kind: "user" | "policy"; at: string }
 export interface Delivery { id: string; template: string; recipient: string; channel: string; status: string; sentAt: string; deliveredAt: string }
 export type ApprovalLevel = { name: string; approver: "Department" | "User"; target: string };

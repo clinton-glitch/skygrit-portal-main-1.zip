@@ -25,7 +25,9 @@ export function parseCsv(text: string) {
 }
 
 export interface RowError { row: number; message: string }
-export type NewPassenger = Omit<Passenger, "id" | "status" | "updated">;
+/* more holds columns the portal doesn't show, such as fares. The server checks those. */
+export type NewPassenger = Omit<Passenger, "id" | "status" | "updated"> & { more?: Record<string, string> };
+export const EXTRA = ["booking_reference", "disruption_reason", "delay_minutes", "delay_cause", "passenger_type", "trip_type", "sales_channel", "refundable", "currency", "base_fare", "tax", "fuel_surcharge", "airport_fees", "ancillary", "total_fare", "access_expires_at", "opt_out_channels"];
 
 /* Checks a passenger file. Row numbers match the spreadsheet, where the headings are row 1. */
 export function readPassengers(text: string, lists: ListItem[], clients: Client[]): { passengers: NewPassenger[]; errors: RowError[] } {
@@ -64,12 +66,12 @@ export function readPassengers(text: string, lists: ListItem[], clients: Client[
     const flightType = ROUTES.find((r) => r.toLowerCase() === get("route_type").toLowerCase()) ?? "";
     if (get("route_type") && !flightType) bad.push(`route_type "${get("route_type")}" must be one of ${ROUTES.join(", ")}.`);
     /* Most people know a client by its account or name, so those work as well as the ID. */
-    const asked = get("client_id").toLowerCase(), client = asked && asked !== "-" ? clients.find((c) => c.status === "Active" && [c.id, c.account, c.name].some((v) => v.toLowerCase() === asked)) : undefined;
+    const asked = get("client_id").toLowerCase(), client = asked && asked !== "-" ? clients.find((c) => c.status === "Active" && [c.id, c.id.replace("CL-", ""), c.account, c.name].some((v) => v.toLowerCase() === asked)) : undefined;
     if (asked && !client) bad.push(`client_id "${get("client_id")}" isn't an active client. Use the ID, account or name shown in Client Management.`);
     const key = [pnr, ticket || `${get("first_name")} ${get("last_name")}`.toLowerCase(), get("flight_number").toUpperCase()].join("|");
     if (seen.has(key)) bad.push(`This passenger is already on row ${seen.get(key)}.`); else seen.set(key, row);
     if (bad.length) errors.push({ row, message: bad.join(" ") });
-    else passengers.push({ pnr, ticket, first: get("first_name"), last: get("last_name"), email, phone, flight: get("flight_number").toUpperCase(), from, to, departs: when.slice(0, 16).replace("T", " "), disruption: DISRUPTIONS[kind], cabin: cabin?.label ?? "", ticketClass: fareClass?.label ?? "", flightType, clientId: client?.id ?? "" });
+    else passengers.push({ more: Object.fromEntries(EXTRA.map((c) => [c, get(c)]).filter(([, v]) => v)), pnr, ticket, first: get("first_name"), last: get("last_name"), email, phone, flight: get("flight_number").toUpperCase(), from, to, departs: when.slice(0, 16).replace("T", " "), disruption: DISRUPTIONS[kind], cabin: cabin?.label ?? "", ticketClass: fareClass?.label ?? "", flightType, clientId: client?.id ?? "" });
   }
   return { passengers: errors.length ? [] : passengers, errors };
 }

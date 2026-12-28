@@ -44,7 +44,7 @@ export function SetPassword({ invite }: { invite: boolean }) {
     : <AuthShell title="This link has expired" text="Reset links work for 30 minutes and can be used once. Request a new one to continue."><ButtonLink to="/forgot-password" look="primary" className="mt-8 h-14 w-full text-base">Send a new link</ButtonLink></AuthShell>;
   if (done) return <AuthShell title={invite ? "Your account is ready" : "Your password was changed"} text="Log in with your new password to continue.">{toLogin("Log in")}</AuthShell>;
 
-  const submit = (e: FormEvent) => { e.preventDefault(); save(async () => { checkPassword(f.next, f.again); await api.post("/auth/reset", { token }); setDone(true); }); };
+  const submit = (e: FormEvent) => { e.preventDefault(); save(async () => { checkPassword(f.next, f.again); await api.post("/auth/reset", { token, newPassword: f.next }); setDone(true); }); };
   return (
     <AuthShell title={invite ? "Welcome to Skygrit" : "Set a new password"} text={<>{invite ? "Choose a password to activate your account" : "Choose a new password for your account"}, <strong className="font-semibold text-ink">{link.email}</strong>.</>}>
       <form onSubmit={submit} className="mt-9 space-y-6">

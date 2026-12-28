@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CircleAlert, CircleCheck, CircleX, Clock, FileText, Plane, TrendingUp } from "lucide-react";
 import { requestColumns } from "../lib/requestColumns";
+import { live } from "../lib/http";
 import { useData } from "../lib/useData";
 import { ago, inRange, naira } from "../lib/format";
 import type { Dashboard as Data, RequestRow } from "../types";
@@ -23,7 +24,16 @@ export function StatCard({ label, value, icon, tone, change, since = "from last 
   );
 }
 
-const SERIES = [["Pending", "#f5a623"], ["In Progress", "#2f80ed"], ["Review", "#7c5cdb"], ["Approved", "#2a9d62"], ["Declined", "#e5485d"]] as const;
+const series = () => [[live() ? "Queue" : "Pending", "#f5a623"], ["In Progress", "#2f80ed"], ["Review", "#7c5cdb"], ["Approved", "#2a9d62"], ["Declined", "#e5485d"]] as const;
+/* The same table worked out from real requests: one row for each group, one column for each status. */
+const DAYS: Record<string, number> = { Weekly: 7, Monthly: 30, Yearly: 365 };
+function counted(all: RequestRow[], period: string, percent: boolean) {
+  const since = Date.now() - DAYS[period] * 86_400_000;
+  return GROUPS.map((g) => {
+    const mine = all.filter((r) => (r.type === g || (g === "Cancellation" && r.type === "Refund")) && Date.parse(r.date.replace(" ", "T")) >= since);
+    return series().map(([s]) => { const n = mine.filter((r) => r.status === s).length; return percent ? Math.round((n / (mine.length || 1)) * 100) : n; });
+  });
+}
 const GROUPS = ["Cancellation", "Accommodation", "Rebooking", "Reprotection", "Compensation"];
 /* Sample figures: weekly is from the design; monthly and yearly are sample figures too. */
 const TREND: Record<string, { percent: number[][]; number: number[][] }> = {
@@ -42,9 +52,10 @@ const TREND: Record<string, { percent: number[][]; number: number[][] }> = {
 };
 
 function TrendChart({ rows, percent }: { rows: number[][]; percent: boolean }) {
-  const peak = Math.max(...rows.flat());
-  const step = percent ? (peak > 60 ? 20 : 10) : [100, 200, 500, 1000, 2000, 5000].find((s) => peak / s <= 6) ?? 5000;
-  const top = Math.ceil((peak * 1.04) / step) * step;
+  const SERIES = series();
+  const peak = Math.max(1, ...rows.flat());
+  const step = percent ? (peak > 60 ? 20 : 10) : [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => peak / s <= 6) ?? 5000;
+  const top = percent ? Math.min(100, Math.ceil((peak * 1.04) / step) * step) : Math.ceil((peak * 1.04) / step) * step;
   const W = 960, H = 470, L = 52, B = 34, T = 26;
   const y = (v: number) => T + (H - T - B) * (1 - v / top);
   const group = (W - L) / GROUPS.length;
@@ -76,16 +87,17 @@ export default function Dashboard() {
   if (!data) return <Loading error={error} retry={reload} />;
 
   const pending = range.from || range.to ? (all ?? []).filter((r) => r.status === "Queue" && inRange(r.date, range)).slice(0, 5) : data.pending;
+  const change = (k: "refunds" | "cancellations" | "settled", example: string) => { const c = data.changes?.[k]; return !data.changes ? { change: example } : c == null ? {} : { change: `${c > 0 ? "+" : ""}${c}%`, since: "from the 30 days before", good: c >= 0 }; };
   const activity = data.activity.filter((a) => inRange(a.at, range)).slice(0, 5);
 
   return (
     <>
       <PageHeader title="Dashboard" sub="Operations Summary"><DateRange value={range} onChange={setRange} /></PageHeader>
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 xl:gap-7">
-        <StatCard label="Total Refunds" value={data.totals.refunds.toLocaleString("en-NG")} icon={<TrendingUp />} tone="blue" change="+12.5%" />
-        <StatCard label="Pending Approvals" value={data.totals.pending.toLocaleString("en-NG")} icon={<Clock />} tone="yellow" change="+8.2%" since="from last week" good={false} />
-        <StatCard label="Total Cancellations" value={data.totals.cancellations.toLocaleString("en-NG")} icon={<CircleAlert />} tone="red" change="+23.1%" good={false} />
-        <StatCard label="Settled Amount" value={naira(data.totals.settled)} icon={<CircleCheck />} tone="green" change="+5.3%" />
+        <StatCard label="Total Refunds" value={data.totals.refunds.toLocaleString("en-NG")} icon={<TrendingUp />} tone="blue" {...change("refunds", "+12.5%")} />
+        <StatCard label="Pending Approvals" value={data.totals.pending.toLocaleString("en-NG")} icon={<Clock />} tone="yellow" {...(live() ? {} : { change: "+8.2%", since: "from last week" })} good={false} />
+        <StatCard label="Total Cancellations" value={data.totals.cancellations.toLocaleString("en-NG")} icon={<CircleAlert />} tone="red" {...change("cancellations", "+23.1%")} good={(data.changes?.cancellations ?? 1) <= 0} />
+        <StatCard label="Settled Amount" value={naira(data.totals.settled)} icon={<CircleCheck />} tone="green" {...change("settled", "+5.3%")} />
       </div>
 
       <Card className="mt-6">
@@ -105,9 +117,9 @@ export default function Dashboard() {
           <div className="mt-4 rounded-xl border border-line bg-white p-5">
             <div className="mb-3 flex flex-wrap justify-between gap-3">
               <div><h3 className="font-semibold">Disruption requests by status</h3><p className="text-[13px] text-muted">{numbers ? "Number of" : "Share of"} requests for each option</p></div>
-              <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">{SERIES.map(([s, c]) => <li key={s} className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs" style={{ background: c }} />{s}</li>)}</ul>
+              <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">{series().map(([s, c]) => <li key={s} className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs" style={{ background: c }} />{s}</li>)}</ul>
             </div>
-            <TrendChart rows={TREND[period][numbers ? "number" : "percent"]} percent={!numbers} />
+            <TrendChart rows={live() ? counted(all ?? [], period, !numbers) : TREND[period][numbers ? "number" : "percent"]} percent={!numbers} />
           </div>
         </Card>
         <Card className="p-6">

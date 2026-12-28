@@ -5,9 +5,10 @@ import ListToolbar from "../components/ListToolbar";
 import { useToast } from "../components/toast";
 import { Button, Card, Chip, Confirm, FormError, Info, Loading, Menu, MenuItem, Modal, ModalActions, PageHeader, Pager, Table } from "../components/ui";
 import { api } from "../lib/api";
-import { COLUMNS, DISRUPTIONS, EXAMPLE, readPassengers } from "../lib/csv";
+import { COLUMNS, DISRUPTIONS, EXAMPLE, EXTRA, readPassengers } from "../lib/csv";
 import type { NewPassenger, RowError } from "../lib/csv";
 import { downloadCsv } from "../lib/format";
+import { live } from "../lib/http";
 import { findPolicy } from "../lib/policyMatch";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
@@ -15,7 +16,8 @@ import type { Client, ListItem, Passenger, Policy } from "../types";
 
 /* A passenger with the client they booked under and the policy that would apply to a request. */
 type Row = Passenger & { client?: Client; policy?: Policy };
-const noPolicy = (p: Row) => (p.flightType && p.cabin ? "No matching policy" : "Not known yet");
+/* The server picks the policy when a request is made, and policies aren't connected yet. */
+const noPolicy = (p: Row) => live() ? "-" : (p.flightType && p.cabin ? "No matching policy" : "Not known yet");
 const link = "font-medium text-brand hover:underline";
 
 const SHOWN = 50; // errors listed on screen; the rest are in the download
@@ -42,7 +44,7 @@ function UploadModal({ onClose, onSaved }: { onClose: () => void; onSaved: (m: s
 
   return (
     <Modal title="Upload Disrupted Passengers" onClose={onClose}>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-field px-4 py-3"><p className="text-[13px] text-ink-2">Start from the template so the headings match.</p><button type="button" onClick={() => downloadCsv("disrupted-passengers-template", COLUMNS, [EXAMPLE])} className="font-medium text-brand hover:underline">Download template</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-field px-4 py-3"><p className="text-[13px] text-ink-2">Start from the template so the headings match.</p><button type="button" onClick={() => downloadCsv("disrupted-passengers-template", live() ? [...COLUMNS, ...EXTRA] : COLUMNS, [live() ? [...EXAMPLE.slice(0, 11), "", "", "International", ""] : EXAMPLE])} className="font-medium text-brand hover:underline">Download template</button></div>
       <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void pick(e.dataTransfer.files[0]); }} className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[#c3c9ce] px-4 py-8 text-center hover:border-brand has-focus-visible:outline-2 has-focus-visible:outline-brand">
         <input type="file" accept=".csv" aria-label="Passenger file" disabled={!lists || !clients} className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
         {name ? <FileSpreadsheet className="size-7 text-brand" aria-hidden /> : <Upload className="size-7 text-brand" aria-hidden />}
@@ -82,7 +84,7 @@ function DetailsModal({ p, onClose }: { p: Row; onClose: () => void }) {
         <Info label="Client ID">{p.client ? <Link to={`/clients/${p.client.id}`} className={link}>{p.client.id}</Link> : <span className="font-normal text-muted">Not in the airline's data</span>}</Info>
         <Info label="Policy ID">{p.policy ? <Link to={`/policies/${p.policy.id}`} className={link}>{p.policy.id}</Link> : noPolicy(p)}</Info>
       </dl>
-      {!p.policy && <p className="mt-5 rounded-lg bg-[#fff8c9] px-4 py-3 text-[13px] text-[#7a4a00]">{p.flightType && p.cabin ? `There is no active policy for ${p.flightType.toLowerCase()} flights in ${p.cabin} that covers this passenger. Add one in Policy Management.` : "We need the flight type and cabin to find the policy. Upload this passenger again with both filled in."}</p>}
+      {!p.policy && !live() && <p className="mt-5 rounded-lg bg-[#fff8c9] px-4 py-3 text-[13px] text-[#7a4a00]">{p.flightType && p.cabin ? `There is no active policy for ${p.flightType.toLowerCase()} flights in ${p.cabin} that covers this passenger. Add one in Policy Management.` : "We need the flight type and cabin to find the policy. Upload this passenger again with both filled in."}</p>}
       {!p.email && <p className="mt-5 rounded-lg bg-[#fff8c9] px-4 py-3 text-[13px] text-[#7a4a00]">This passenger can sign in, but can't submit a request until they have an email address. We send the confirmation code there.</p>}
     </Modal>
   );
@@ -101,7 +103,7 @@ export default function Passengers() {
   const [open, setOpen] = useState<Row | null>(null);
   const [stop, setStop] = useState<Passenger | null>(null);
   if (!data || !clients || !policies) return <Loading error={error || noClients || noPolicies} retry={() => { void reload(); void again(); void retry(); }} />;
-  const all: Row[] = data.map((p) => { const client = clients.find((c) => c.id === p.clientId); return { ...p, client, policy: findPolicy(policies, p.flightType, p.cabin, client) }; });
+  const all: Row[] = data.map((p) => { const client = clients.find((c) => c.id === p.clientId); return { ...p, client, policy: live() ? undefined : findPolicy(policies, p.flightType, p.cabin, client) }; });
 
   const kinds = Object.values(DISRUPTIONS);
   const q = search.trim().toLowerCase();

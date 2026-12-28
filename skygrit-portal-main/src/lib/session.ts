@@ -1,9 +1,9 @@
-import { portalData } from "../mockData/portalData";
+import { currentStaff, portalData } from "../mockData/portalData";
+import { serverLogout, serverUser } from "./http";
 import type { AirlineSettings } from "../types";
 
 /* Who may see the portal's pages. The session is shared by every tab in this browser and ends after the time set in
-   Settings, General, with no activity. It only keeps people off the pages: the data stays sample data until the server
-   checks each sign-in, and then this should hold the server's token. */
+   Settings, General, with no activity. The server's tokens are kept in http.ts. Without them the pages show sample data. */
 const KEY = "skygrit-staff";
 const read = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return memory; } };
 let memory = 0; // used when the browser blocks storage
@@ -16,7 +16,14 @@ export function idleLimit() {
 }
 export const signedIn = () => { const last = read(); return last > 0 && Date.now() - last < idleLimit(); };
 export const signIn = () => write(Date.now());
-export const signOut = () => write(0);
+export const signOut = () => { write(0); serverLogout(); };
+/* Who is signed in. The sample staff member when nobody has really signed in. */
+export function staff() {
+  const u = serverUser();
+  if (!u) return { ...currentStaff, airline: "" };
+  const names = u.fullName.trim().split(/\s+/);
+  return { name: u.fullName, first: names[0], initials: [names[0], names.length > 1 ? names[names.length - 1] : ""].map((n) => n.charAt(0)).join("").toUpperCase(), role: u.role.replace(/_/g, " ").toLowerCase().replace(/(^| )[a-z]/g, (c) => c.toUpperCase()), airline: u.tenant.name };
+}
 /* Any use of the portal keeps the session going. Written at most every few seconds. */
 export const stayActive = () => { if (signedIn() && Date.now() - read() > 5_000) write(Date.now()); };
 export const SESSION_KEY = KEY;

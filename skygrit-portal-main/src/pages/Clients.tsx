@@ -5,6 +5,7 @@ import ListToolbar from "../components/ListToolbar";
 import { useToast } from "../components/toast";
 import { ButtonLink, Card, Chip, Confirm, Loading, Menu, MenuItem, PageHeader, Pager, Table, Tabs } from "../components/ui";
 import { api } from "../lib/api";
+import { live } from "../lib/http";
 import { downloadCsv } from "../lib/format";
 import { CLIENT_TABS, useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
@@ -33,7 +34,7 @@ export default function Clients() {
       <PageHeader title="Client Management" sub="Configure and define workflows for different client types" />
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <Tabs items={CLIENT_TABS} value={tab} onChange={(t) => { setTab(t); setPage(0); }} />
-        <div className="no-print flex gap-3"><ButtonLink to="/clients/new" look="primary"><Plus className="size-4" aria-hidden />Add New Client</ButtonLink><ButtonLink to="/clients/units" className="border-transparent! text-brand!">Business Units<ChevronRight className="size-4" aria-hidden /></ButtonLink></div>
+        <div className="no-print flex flex-wrap gap-3"><ButtonLink to="/clients/new" look="primary"><Plus className="size-4" aria-hidden />Add New Client</ButtonLink>{live() && <ButtonLink to="/clients/default/workflow">Passengers Without a Client</ButtonLink>}<ButtonLink to="/clients/units" className="border-transparent! text-brand!">Business Units<ChevronRight className="size-4" aria-hidden /></ButtonLink></div>
       </div>
       <Card>
         <ListToolbar search={search} onSearch={(v) => { setSearch(v); setPage(0); }} placeholder="Search by name or client ID" filters={{ "Business unit": units, Type: ["Direct Sales", "Indirect Sales"] }} picked={picked} onPick={setPicked} onRefresh={reload}

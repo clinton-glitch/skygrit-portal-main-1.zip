@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import AuthShell from "../components/AuthShell";
-import { Button, Input, Labeled } from "../components/ui";
+import { Button, FormError, Input, Labeled } from "../components/ui";
+import { dropTokens, serverLogin, wake } from "../lib/http";
+import type { ApiError } from "../lib/http";
 import { signIn, signedIn } from "../lib/session";
 import { START_PAGES } from "../lib/tabs";
 import { portalData } from "../mockData/portalData";
@@ -15,16 +17,26 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(wake, []);
 
   /* Back to the page that was asked for, or the chosen start page. */
   const home = START_PAGES[(portalData.preferences[0] as MySettings).start] ?? "/dashboard";
   if (signedIn()) return <Navigate to={from ?? home} replace />;
 
-  function submit(e: FormEvent) {
+  const enter = () => { signIn(); navigate(from ?? home, { replace: true }); };
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    signIn();
-    navigate(from ?? home, { replace: true });
+    setBusy(true); setError(""); setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 5000);
+    try { await serverLogin(email, password); clearTimeout(timer); return enter(); }
+    catch (err) { const { code, message } = err as ApiError; setError(code === "97" ? "Wrong email or password." : code === "91" ? "Your account isn't active yet. Use the link in your invitation." : message); }
+    clearTimeout(timer); setBusy(false);
   }
+  /* For looking around without a staff account. Nothing reaches the server. */
+  const lookAround = () => { dropTokens(); signIn(); navigate("/dashboard", { replace: true }); };
 
   return (
     <AuthShell title="Log in to Skygrit">
@@ -42,7 +54,10 @@ export default function Login() {
               </Labeled>
             </div>
           </div>
-          <Button type="submit" look="primary" disabled={!email || !password} className="mt-8 h-14 w-full text-base">Log in</Button>
+          <FormError>{error}</FormError>
+          {busy && slow && <p role="status" className="mt-4 rounded-lg bg-brand-soft px-4 py-3 text-[13px] text-ink-2">The server is starting. This can take a minute.</p>}
+          <Button type="submit" look="primary" busy={busy} disabled={!email || !password} className="mt-8 h-14 w-full text-base">Log in</Button>
+          <Button disabled={busy} onClick={lookAround} className="mt-3 h-12 w-full border-transparent! text-brand!">Use sample data</Button>
         </form>
     </AuthShell>
   );
