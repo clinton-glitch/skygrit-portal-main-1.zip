@@ -54,7 +54,7 @@ function Password() {
     save(async () => {
       if (f.next === f.now) throw new Error("Your new password must be different from the current one.");
       checkPassword(f.next, f.again);
-      if (!live()) throw new Error("You're using sample data. Log in with your staff account to change your password.");
+      if (!live()) throw new Error("This is sample data, so there is no password to change.");
       await changePassword(f.now, f.next);
       setF({ now: "", next: "", again: "" });
       toast("Your password was changed.");
