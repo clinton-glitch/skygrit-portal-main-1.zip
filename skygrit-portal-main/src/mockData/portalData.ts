@@ -235,7 +235,7 @@ const partnerRates = (statuses: string[]) => ([["Air Peace", ["80%", "0%", "100%
   .map(([partner, values], i) => ({ partner, values, status: statuses[i] }));
 
 export function seedPolicy(id: string, name: string, status: Policy["status"], summary: string, route: string, cabin: string, client: string, classes = CLASSES): Policy {
-  const on = [true, false, true, false, true, true, true, true, true, true, false, false, true];
+  const on = [true, false, true, true, true, true, true, true, true, false, false, true];
   let k = 0;
   const refund: Policy["refund"] = {};
   for (const r of REFUND_RULES) {
