@@ -5,12 +5,11 @@ import { Mail, MessageSquare, Pencil } from "lucide-react";
 import { useToast } from "../components/toast";
 import { BackLink, Button, ButtonLink, Card, CardTitle, Check, Chip, FormError, Input, Loading, PageHeader, Select, StatusDot, Table, Tabs, TextArea } from "../components/ui";
 import { api } from "../lib/api";
-import { naira } from "../lib/format";
 import { useTab } from "../lib/tabs";
 import { useData } from "../lib/useData";
 import { useList, withCurrent } from "../lib/useList";
 import { useSave } from "../lib/useSave";
-import type { Channel, Client, Template, Trigger } from "../types";
+import type { Channel, Client, Passenger, Template, Trigger } from "../types";
 
 const TITLE = "Notification Engine", SUB = "Configure and manage passenger communications across all channels";
 const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -153,7 +152,6 @@ export function ChannelForm() {
   return data ? <ChannelEditor key={id} channel={data} /> : <Loading error={error} retry={reload} />;
 }
 
-interface Person { pnr: string; date: string; name: string; email: string; phone: string; reference: string; ticketClass: string; ticketType: string; amount: number }
 const METHODS = ["Flight Number", "PNR/Ticket Number", "Email/Phone Number"];
 export function InstantNotification() {
   const navigate = useNavigate();
@@ -162,12 +160,12 @@ export function InstantNotification() {
   const send = useSave();
   const [method, setMethod] = useState("");
   const [value, setValue] = useState("");
-  const [people, setPeople] = useState<Person[] | null>(null);
+  const [people, setPeople] = useState<Passenger[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const writing = useParams().step === "message" && picked.length > 0;
   const [m, setM] = useState({ channels: ["Email", "SMS"], subject: "Your booking is confirmed - {{pnr}}", body: "Dear {{passenger_name}},\n\nYour booking is confirmed!\n\nPNR: {{pnr}}\nFlight: {{flight_number}}\nDeparture: {{departure_time}}\n\nThank you for choosing us!" });
-  const search = (e: FormEvent) => { e.preventDefault(); find.save(async () => { setPicked([]); setPeople(await api.get<Person[]>(`/notify/passengers?method=${encodeURIComponent(method)}&value=${encodeURIComponent(value)}`)); }); };
-  const deliver = () => send.save(async () => { const r = await api.post<{ queued: number }>("/notify/send", { ...m, recipients: people!.filter((p) => picked.includes(p.pnr)) }); toast(`${r.queued} message${r.queued === 1 ? "" : "s"} added to the delivery log.`); navigate("/notifications/delivery"); });
+  const search = (e: FormEvent) => { e.preventDefault(); find.save(async () => { setPicked([]); setPeople(await api.get<Passenger[]>(`/notify/passengers?method=${encodeURIComponent(method)}&value=${encodeURIComponent(value)}`)); }); };
+  const deliver = () => send.save(async () => { const r = await api.post<{ queued: number }>("/notify/send", { ...m, recipients: people!.filter((p) => picked.includes(p.id)) }); toast(`${r.queued} message${r.queued === 1 ? "" : "s"} added to the delivery log.`); navigate("/notifications/delivery"); });
   const draft = () => send.save(async () => { await api.post("/templates", { name: `Instant message ${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`, category: "Disruption", client: "All", status: "Draft", ...m }); toast("Saved as a draft template."); navigate("/notifications/templates"); });
 
   if (writing) return (
@@ -179,10 +177,10 @@ export function InstantNotification() {
   return (
     <>
       <PageHeader title={TITLE} sub={SUB}><BackLink to="/notifications/templates" /></PageHeader>
-      <form onSubmit={search} className="grid items-end gap-5 md:grid-cols-[1fr_1fr_auto]"><Select label="Query Method" placeholder="Select" options={METHODS} value={method} onChange={(e) => { setMethod(e.target.value); setPeople(null); }} /><Input label={method || "Search value"} placeholder={method === "Flight Number" ? "e.g. WB123" : method === "PNR/Ticket Number" ? "Enter PNR/Ticket Number" : "Enter a value"} value={value} onChange={(e) => setValue(e.target.value)} /><Button type="submit" look="primary" size="lg" busy={find.busy} disabled={!method || !value.trim()}>Search</Button></form>
+      <form onSubmit={search} className="grid items-end gap-5 md:grid-cols-[1fr_1fr_auto]"><Select label="Query Method" placeholder="Select" options={METHODS} value={method} onChange={(e) => { setMethod(e.target.value); setPeople(null); }} /><Input label={method || "Search value"} placeholder={method === "Flight Number" ? "e.g. WB554" : method === "PNR/Ticket Number" ? "Enter PNR/Ticket Number" : "Enter a value"} value={value} onChange={(e) => setValue(e.target.value)} /><Button type="submit" look="primary" size="lg" busy={find.busy} disabled={!method || !value.trim()}>Search</Button></form>
       <FormError>{find.error}</FormError>
       {!people ? <p className="mt-8 rounded-xl border border-dashed border-[#d9dde1] py-20 text-center text-muted">Choose a query method and enter a value to find passengers</p> : <Card className="mt-8"><h2 className="px-6 pt-5 pb-1 text-lg font-semibold">Passenger List</h2>
-        <Table dense rows={people} rowKey={(p) => p.pnr} empty="No passengers found. Check the value and try again." columns={[{ head: <input type="checkbox" aria-label="Select all passengers" className="size-[18px] accent-brand" checked={people.length > 0 && picked.length === people.length} onChange={(e) => setPicked(e.target.checked ? people.map((p) => p.pnr) : [])} />, cell: (p) => <input type="checkbox" aria-label={`Select ${p.name}, ${p.pnr}`} className="size-[18px] accent-brand" checked={picked.includes(p.pnr)} onChange={() => setPicked(flip(picked, p.pnr))} /> }, { head: "PNR", cell: (p) => p.pnr }, { head: "Date", cell: (p) => p.date }, { head: "Customer Name", cell: (p) => p.name }, { head: "Email", cell: (p) => p.email }, { head: "Booking Reference", cell: (p) => p.reference }, { head: "Ticket Class", cell: (p) => p.ticketClass }, { head: "Ticket Type", cell: (p) => p.ticketType }, { head: "Amount", cell: (p) => naira(p.amount) }]} /></Card>}
+        <Table dense rows={people} rowKey={(p) => p.id} empty="No passengers found. Check the value and try again." columns={[{ head: <input type="checkbox" aria-label="Select all passengers" className="size-[18px] accent-brand" checked={people.length > 0 && picked.length === people.length} onChange={(e) => setPicked(e.target.checked ? people.map((p) => p.id) : [])} />, cell: (p) => <input type="checkbox" aria-label={`Select ${p.first} ${p.last}, ${p.ticket}`} className="size-[18px] accent-brand" checked={picked.includes(p.id)} onChange={() => setPicked(flip(picked, p.id))} /> }, { head: "PNR", cell: (p) => p.pnr }, { head: "Ticket Number", cell: (p) => p.ticket }, { head: "Customer Name", cell: (p) => `${p.first} ${p.last}` }, { head: "Email", cell: (p) => p.email }, { head: "Phone", cell: (p) => p.phone }, { head: "Flight", cell: (p) => p.flight }, { head: "Date", cell: (p) => p.departs.slice(0, 10) }, { head: "Cabin Type", cell: (p) => p.cabin }, { head: "Ticket Class", cell: (p) => p.ticketClass }]} /></Card>}
       {!!people?.length && <div className="mt-6 flex items-center justify-end gap-3"><span className="mr-auto"><StatusDot status={`${picked.length} selected`} /></span><Button onClick={() => { setPeople(null); setPicked([]); }}>Cancel</Button><Button look="primary" disabled={!picked.length} onClick={() => navigate("/notifications/instant/message")}>Proceed</Button></div>}
     </>
   );

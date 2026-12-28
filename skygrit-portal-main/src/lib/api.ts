@@ -1,4 +1,4 @@
-import { ROWS, currentStaff, portalData, seedPolicy } from "../mockData/portalData";
+import { currentStaff, portalData, seedPolicy } from "../mockData/portalData";
 import type { ListItem, Passenger, Policy, RequestDetail } from "../types";
 import { HANDLERS } from "../data/arrangements";
 import { upsideDown } from "./cabins";
@@ -25,11 +25,16 @@ function find<T extends { id: string }>(list: T[], id: string): T {
 const matches = (a: Passenger, b: Partial<Passenger>) => a.pnr === b.pnr && a.flight === b.flight && (a.ticket && b.ticket ? a.ticket === b.ticket : `${a.first} ${a.last}`.toLowerCase() === `${b.first} ${b.last}`.toLowerCase());
 const split = (path: string) => { const [route, search = ""] = path.split("?"); return { parts: route.split("/").filter(Boolean), query: new URLSearchParams(search) }; };
 
+/* Instant Notification searches the Disrupted Passengers list, uploads included. Spaces, dashes and capital letters don't matter. */
 function passengers(method: string, value: string) {
-  const codes = ["X7B9Q2", "K4M8TR", "P2H6WN", "R9D3LC", "B5V7JX", "T8F2GK", "M3Z6YP", "H7Q4SD", "W2N9BE", "L6C5RA"];
-  const v = value.trim().toLowerCase();
-  return ROWS.map(([date, name, email, amount], i) => ({ pnr: codes[i], ticket: `08523456789${pad(i + 1)}`, date, name, email, phone: `+23480${i}1234567`, reference: "AC48721", ticketClass: ["Yanky", "Mike", "X-Ray"][i] ?? "Yanky", ticketType: "Individual", amount }))
-    .filter((p) => (method === "Flight Number" ? v === "wb123" : method === "PNR/Ticket Number" ? p.pnr.toLowerCase() === v || p.ticket === v : p.email === v || p.phone === v));
+  const plain = (t: string) => t.toLowerCase().replace(/[\s-]/g, "");
+  const v = plain(value);
+  /* 0803 051 3739 and +234 803 051 3739 are the same phone. */
+  const phone = (t: string) => t.replace(/\D/g, "").replace(/^0/, "234");
+  return portalData.passengers.filter((p) =>
+    method === "Flight Number" ? plain(p.flight) === v
+      : method === "PNR/Ticket Number" ? plain(p.pnr) === v || plain(p.ticket) === v
+        : value.includes("@") ? p.email.toLowerCase() === value.trim().toLowerCase() : !!phone(value) && phone(p.phone) === phone(value));
 }
 
 /* A new name in Settings also shows on everything that already uses it. */
