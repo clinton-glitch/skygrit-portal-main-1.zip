@@ -15,7 +15,7 @@ import { LISTS, all, cash, codes, flip, forgetLists, labels, lists, long, major,
 import type { ApiItem, Area } from "./serverShared";
 
 /* Connects the pages to the Skygrit server. The pages keep their own words and paths; this file changes both ways between those and
-   the server's. The server's API: https://skygrit-backend-service.onrender.com/swagger-ui/index.html */
+   the server's. The server's API: https://skygrit-api.juneinfra.com/swagger-ui/index.html */
 
 /* ---- Clients */
 type Options = Record<"refund" | "rebooking" | "reprotection" | "compensation" | "accommodation", boolean>;
