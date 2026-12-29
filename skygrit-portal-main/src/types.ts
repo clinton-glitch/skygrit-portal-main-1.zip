@@ -1,4 +1,4 @@
-/* The states in the "Skygrit Standard States" document. Approved means it has been paid or arranged; Approved and Declined are final.
+/* The states in the "Skygrit Standard States" document. Approved means it has been paid or arranged; Approved, Declined and Cancelled are final.
    Queue and Review wait for a person. Cancelled is ours: the passenger withdrew the request.
    The server's APPROVED and PROCESSING are In Progress here, SUCCESSFUL is Approved and FAILED is Declined. */
 export type Status = "Pending" | "Queue" | "In Progress" | "Review" | "Approved" | "Declined" | "Cancelled";
@@ -8,6 +8,10 @@ export interface Section { title: string; fields?: Field[]; note?: Field; compar
 export interface RequestRow {
   id: string; date: string; customer: string; type: string; email: string; phone: string; amount: number; unit: string;
   status: Status; /* The same as the request ID. Only refunds have one. */ refundId: string | null; refundValue: number | null;
+}
+export interface Payment {
+  automatic: boolean; canPay: boolean; canRetry: boolean; moving: boolean; blocked: string | null;
+  attempts: { status: "QUEUED" | "SENDING" | "PENDING" | "UNKNOWN" | "SUCCESSFUL" | "FAILED"; amount: number; reference: string | null; bankName: string | null; reason: string | null; by: string; at: string }[];
 }
 export interface RequestDetail extends RequestRow {
   /* The client the passenger booked under (an agent, a company or a general client). Null when the airline's data doesn't say. */
@@ -24,6 +28,8 @@ export interface RequestDetail extends RequestRow {
   processing?: { handler: string; by: string; at: string };
   arranged?: Record<string, string>;
   failure?: string;
+  /* How the money reaches the passenger's bank account. Not set when the request pays nothing or gave no account, or the airline pays outside Skygrit. */
+  payment?: Payment;
 }
 export interface Dashboard {
   totals: { refunds: number; pending: number; cancellations: number; settled: number };
@@ -33,8 +39,10 @@ export interface Dashboard {
   activity: Activity[];
 }
 export interface Client {
+  /* Specific is one named client. General covers every client of one kind, and the server creates its name. */
+  management: "Specific" | "General";
   id: string; name: string; account: string; email: string; type: string; unit: string; category: string; fares: string; updated: string; status: string;
-  workflow: { options: string[]; mode: "semi" | "full"; involuntary: boolean; voluntary: boolean; retry: "manual" | "automated" | "both" };
+  workflow: { options: string[]; mode: "semi" | "full"; involuntary: boolean; voluntary: boolean; retry: "manual" | "automated" | "both"; pay: "automatic" | "manual"; /* When passengers can cancel their own request. "sent": any time before it is sent out. */ cancel: { until: "never" | "sent" | "hours"; hours: number } };
   /* What limits an option once it is ticked. hidden is true when no passenger of this client can see it. */
   limits?: Record<string, { text: string; hidden: boolean }>;
 }
@@ -52,7 +60,7 @@ export interface ListItem { id: string; list: string; label: string; code: strin
 export interface Role { id: string; name: string; permissions: Record<string, string[]>; system?: boolean; users?: number }
 export interface Template {
   id: string; name: string; status: "Published" | "Draft" | "Inactive"; sent: number; usage?: { total: number; sent: number; failed: number; notConfigured: number; queued: number }; updated: string; category: string; client: string; channels: string[]; subject: string; body: string;
-  versions: { version: string; note: string; updated: string; by: string; subject: string; body: string }[];
+  versions: { version: string; note: string; updated: string; by: string }[];
 }
 export interface Trigger { id: string; name: string; event: string; template: string; channels: string[]; triggeredBy: string; active: boolean; last: string;
   /* The server's event, or the hours before departure. ready is false when the template isn't published. */
@@ -66,7 +74,7 @@ export interface Channel {
   today?: { sent: number; failed: number; notSetUp: number; waiting: number };
 }
 export interface Policy {
-  id: string; name: string; status: "Active" | "Inactive" | "Draft"; summary: string; updated: string; policyName: string; priority?: number; disruption?: string; description: string; route: string; cabin: string; client: string; classes: string[];
+  id: string; name: string; status: "Active" | "Inactive" | "Draft"; summary: string; updated: string; priority?: number; disruption?: string; description: string; route: string; cabin: string; client: string; classes: string[];
   matrix: { category: string; rows: { label: string; values: boolean[] }[] }[];
   refund: Record<string, { label: string; values: string[] }[]>;
   reprotection: Record<"inbound" | "outbound", { partner: string; values: string[]; status: string }[]> & {

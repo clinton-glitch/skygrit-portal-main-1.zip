@@ -88,20 +88,24 @@ function General({ start }: { start: AirlineSettings }) {
   );
 }
 
+/* Each tab loads its own saved values when it opens. */
+function MyPreferences() {
+  const { data, error, reload } = useData<MySettings>("/preferences/me");
+  return data ? <Preferences start={data} /> : <Loading error={error} retry={reload} />;
+}
+function AirlineGeneral() {
+  const { data, error, reload } = useData<AirlineSettings>("/preferences/airline");
+  return data ? <General start={data} /> : <Loading error={error} retry={reload} />;
+}
+
 export default function Settings() {
   const [tab, setTab] = useTab(SETTINGS_TABS, "/settings");
-  const mine = useData<MySettings>("/preferences/me");
-  const airline = useData<AirlineSettings>("/preferences/airline");
-  /* Opening a tab loads the latest saved values. */
-  const open = (t: string) => { setTab(t); void mine.reload(); void airline.reload(); };
   return (
     <>
       <PageHeader title="Settings" sub="Manage your preferences, password, general settings and lists" />
-      <Tabs items={SETTINGS_TABS} value={tab} onChange={open} />
+      <Tabs items={SETTINGS_TABS} value={tab} onChange={setTab} />
       <div className="mt-6 max-w-5xl">
-        {tab === "Password" ? <Password /> : tab === "Lists" ? <ListsSettings />
-          : tab === "Preferences" ? (mine.data ? <Preferences start={mine.data} /> : <Loading error={mine.error} retry={mine.reload} />)
-          : airline.data ? <General start={airline.data} /> : <Loading error={airline.error} retry={airline.reload} />}
+        {tab === "Password" ? <Password /> : tab === "Lists" ? <ListsSettings /> : tab === "Preferences" ? <MyPreferences /> : <AirlineGeneral />}
       </div>
     </>
   );

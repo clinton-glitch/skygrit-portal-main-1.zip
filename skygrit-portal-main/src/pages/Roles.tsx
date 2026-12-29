@@ -39,20 +39,21 @@ function RoleModal({ role, groups, onClose, onSaved }: { role?: Role; groups: Re
 export default function Roles() {
   const toast = useToast();
   const { data, error, reload } = useData<Role[]>("/roles");
-  const { data: groups } = useData<Record<string, string[]>>("/permissions");
   const [edit, setEdit] = useState<Role | "new" | null>(null);
+  const { data: groups, error: noGroups, reload: again } = useData<Record<string, string[]>>("/permissions", !!edit);
   if (!data) return <Loading error={error} retry={reload} />;
   return (
     <>
-      <PageHeader title="Role Management" sub="Here's a list of all Roles on the system"><BackLink to="/users" /><Button look="primary" disabled={!groups} onClick={() => setEdit("new")}><Plus className="size-4" aria-hidden />Add New Role</Button></PageHeader>
+      <PageHeader title="Role Management" sub="Here's a list of all Roles on the system"><BackLink to="/users" /><Button look="primary" onClick={() => setEdit("new")}><Plus className="size-4" aria-hidden />Add New Role</Button></PageHeader>
       <div className="grid items-start gap-6 md:grid-cols-2 xl:grid-cols-4">
         {data.map((r) => (
           <Card key={r.id} className="p-6"><h2 className="text-lg font-semibold">{r.name}</h2><p className="mt-3 font-medium text-ink-2">Total users with this role: {r.users ?? "-"}</p>
             {Object.entries(r.permissions).map(([g, list]) => <div key={g} className="mt-4"><h3 className="font-semibold">{g}</h3><ul className="mt-2 list-disc space-y-1.5 pl-6 text-[13px] text-ink-2">{list.map((x) => <li key={x}>{x}</li>)}</ul></div>)}
-            <div className="mt-6 flex gap-3">{!r.system && <Button disabled={!groups} onClick={() => setEdit(r)}>Edit Roles</Button>}<ButtonLink look="primary" to={`/users?role=${encodeURIComponent(r.name)}`}>View Users</ButtonLink></div>
+            <div className="mt-6 flex gap-3">{!r.system && <Button onClick={() => setEdit(r)}>Edit Roles</Button>}<ButtonLink look="primary" to={`/users?role=${encodeURIComponent(r.name)}`}>View Users</ButtonLink></div>
           </Card>
         ))}
       </div>
+      {edit && !groups && <Modal title={edit === "new" ? "Add Role" : "Edit Role"} onClose={() => setEdit(null)}><Loading error={noGroups} retry={again} /></Modal>}
       {edit && groups && <RoleModal groups={groups} role={edit === "new" ? undefined : edit} onClose={() => setEdit(null)} onSaved={(m) => { setEdit(null); toast(m); reload(); }} />}
     </>
   );

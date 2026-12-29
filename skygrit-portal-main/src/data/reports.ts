@@ -4,3 +4,4 @@ type Block =
   | { kind: "units"; title: string; units: { name: string; badge?: string; items: [label: string, value: string, color?: string][] }[] }
   | { kind: "table"; title: string; head: string[]; rows: string[][]; filter?: { column: number; options: string[] }; more?: string };
 export interface Report { stats: StatTuple[]; columns?: 3; blocks: Block[] }
+export const REPORT_TABS = ["Overview", "Cancellations", "Refund", "Settlements", "Communication", "Compliance", "Accommodation", "Rebooking", "Reprotection"];

@@ -81,25 +81,32 @@ interface Department {
   email: string | null;
   status: string;
 }
+export interface Choice {
+  id: string;
+  name: string;
+}
 export interface Approvals {
   id: string;
   type: "dependent" | "independent";
   notify: boolean;
   levels: { name: string; approver: "Department" | "User" | "Anyone"; target: string }[];
-  departments: { id: string; name: string }[];
-  people: { id: string; name: string }[];
+  departments: Choice[];
 }
 const KIND = { DEPARTMENT: "Department", USER: "User", ANY_AUTHORISED_USER: "Anyone" } as const;
 const flowPath = (id: string) => (id === "default" ? "/workflows/default" : `/clients/${number(id)}/workflow`);
+const departments = async (): Promise<Choice[]> =>
+  (await http<Department[]>("/departments")).filter((d) => d.status === "ACTIVE").map((d) => ({ id: String(d.id), name: d.name }));
+/* Everyone who can be chosen as an approver. */
+const approvers = async (): Promise<Choice[]> =>
+  (await users()).filter((u) => u.status === "Active").map((u) => ({ id: number(u.id), name: `${u.name} (${u.email})` }));
 async function approvals(id: string): Promise<Approvals> {
-  const [flow, departments, people] = await Promise.all([http<Flow>(flowPath(id)), http<Department[]>("/departments"), users().catch(() => [])]);
+  const [flow, choices] = await Promise.all([http<Flow>(flowPath(id)), departments()]);
   return {
     id,
     type: flow.approvalMode === "INDEPENDENT" ? "independent" : "dependent",
     notify: flow.notifyApprovers,
     levels: (flow.levels ?? []).map((l) => ({ name: l.name, approver: KIND[l.approverType], target: String(l.departmentId ?? l.userId ?? "") })),
-    departments: departments.filter((d) => d.status === "ACTIVE").map((d) => ({ id: String(d.id), name: d.name })),
-    people: people.filter((u) => u.status === "Active").map((u) => ({ id: number(u.id), name: `${u.name} (${u.email})` })),
+    departments: choices,
   };
 }
 
@@ -183,10 +190,11 @@ export const staff: Record<string, Area> = {
           levels,
         }),
       );
-      return approvals(id);
     },
   },
+  approvers: { get: approvers },
   departments: {
+    get: departments,
     post: (_, body: { name: string; email: string }) =>
       http("/departments", send("POST", { name: body.name.trim(), email: body.email.trim() || null })),
   },

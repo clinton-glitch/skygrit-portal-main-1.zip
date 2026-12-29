@@ -11,9 +11,10 @@ import { Button, Card, CardTitle, FormError, Info, Input, Modal, ModalActions, S
 interface Props { request: RequestDetail; onClose: () => void; onDone: (r: RequestDetail, message: string) => void }
 
 function ArrangeFields({ type, value, onChange }: { type: string; value: Arranged; onChange: (f: Arranged) => void }) {
-  const { active: cabins } = useList("Cabin Types");
+  const fields = fieldsFor(type, value);
+  const { active: cabins } = useList("Cabin Types", fields.some((x) => x.key === "cabin"));
   return (
-    <div className="grid gap-5 sm:grid-cols-2">{fieldsFor(type, value).map((x) => {
+    <div className="grid gap-5 sm:grid-cols-2">{fields.map((x) => {
       const label = x.optional ? `${x.label} (optional)` : x.label;
       const shared = { label, required: !x.optional, hint: x.hint, value: value[x.key] ?? "" };
       const put = (v: string) => onChange({ ...value, [x.key]: v });

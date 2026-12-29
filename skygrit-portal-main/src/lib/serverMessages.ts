@@ -35,7 +35,7 @@ interface ApiTemplate {
   versions: { version: number; publishedAt: string; publishedBy: string }[] | null;
 }
 const STATUS = { DRAFT: "Draft", PUBLISHED: "Published", INACTIVE: "Inactive" } as const;
-const toTemplate = (t: ApiTemplate, clients: { id: string; name: string }[] = []): Template => ({
+const toTemplate = (t: ApiTemplate, client?: string): Template => ({
   id: `TPL-${t.id}`,
   name: t.name,
   status: STATUS[t.status],
@@ -43,41 +43,31 @@ const toTemplate = (t: ApiTemplate, clients: { id: string; name: string }[] = []
   usage: t.usage ?? undefined,
   updated: stamp(t.updatedAt).slice(0, 10),
   category: t.category ?? "",
-  client: t.clientId ? (clients.find((c) => number(c.id) === String(t.clientId))?.name ?? `CL-${t.clientId}`) : "All",
+  client: t.clientId ? (client ?? `CL-${t.clientId}`) : "All",
   channels: channelNames(t.channels),
   subject: t.subject ?? "",
   body: t.body,
   versions: [],
 });
-const templates = async () => {
-  const [rows, clients] = await Promise.all([all<ApiTemplate>("/notifications/templates"), clientList().catch(() => [])]);
-  return rows.map((t) => toTemplate(t, clients));
-};
-async function template(id: string): Promise<Template> {
-  const at = `/notifications/templates/${number(id)}`;
-  const [t, clients] = await Promise.all([http<ApiTemplate>(at), clientList().catch(() => [])]);
-  /* The wording of the ten newest versions. */
-  const versions = await Promise.all(
-    (t.versions ?? []).slice(0, 10).map(async (v) => {
-      const old = await http<{ subject: string | null; body: string }>(`${at}/versions/${v.version}`);
-      return {
-        version: String(v.version),
-        note: "Published",
-        updated: stamp(v.publishedAt).slice(0, 16),
-        by: v.publishedBy,
-        subject: old.subject ?? "",
-        body: old.body,
-      };
-    }),
-  );
-  return { ...toTemplate(t, clients), versions };
+/* The list doesn't show client names, so a client is its ID there. */
+const templates = async () => (await all<ApiTemplate>("/notifications/templates")).map((t) => toTemplate(t));
+/* named adds the client's name. The edit form already has every client, so it doesn't need it. */
+async function template(id: string, named = true): Promise<Template> {
+  const t = await http<ApiTemplate>(`/notifications/templates/${number(id)}`);
+  const client = named && t.clientId ? await http<ApiClient>(`/clients/${t.clientId}`).catch(() => null) : null;
+  /* The ten newest versions. The wording of one is only asked for when it is restored. */
+  const versions = (t.versions ?? [])
+    .slice(0, 10)
+    .map((v) => ({ version: String(v.version), note: "Published", updated: stamp(v.publishedAt).slice(0, 16), by: v.publishedBy }));
+  return { ...toTemplate(t, client?.clientName), versions };
 }
 async function templateBody(t: Pick<Template, "name" | "category" | "client" | "channels" | "subject" | "body">, publish: boolean) {
-  const client = t.client && t.client !== "All" ? (await clientList()).find((c) => c.name === t.client || c.id === t.client) : undefined;
+  const known = /^CL-\d+$/.test(t.client);
+  const client = t.client && t.client !== "All" && !known ? (await clientList()).find((c) => c.name === t.client) : undefined;
   return {
     name: t.name.trim(),
     category: t.category || null,
-    clientId: client ? Number(number(client.id)) : null,
+    clientId: known ? Number(number(t.client)) : client ? Number(number(client.id)) : null,
     channels: channelCodes(t.channels),
     subject: t.channels.includes("Email") ? t.subject : null,
     body: t.body,
@@ -306,14 +296,17 @@ async function sendNow({ recipients, channels, subject, body }: { recipients: Pa
 
 export const messages: Record<string, Area> = {
   templates: {
-    get: ([id]) => (id ? template(id) : templates()),
+    get: ([id, view]) => (id ? template(id, view !== "edit") : templates()),
     post: async (_, body: Template) =>
       toTemplate(await http<ApiTemplate>("/notifications/templates", send("POST", await templateBody(body, body.status === "Published")))),
-    put: async ([id], body: Partial<Template>) => {
-      const now = await template(id),
-        next = { ...now, ...body };
-      await http(`/notifications/templates/${number(id)}`, send("PUT", await templateBody(next, next.status === "Published")));
-      return template(id);
+    /* restore is the number of an earlier version whose wording comes back. */
+    put: async ([id], { restore, ...body }: Partial<Template> & { restore?: string }) => {
+      const at = `/notifications/templates/${number(id)}`,
+        now = toTemplate(await http<ApiTemplate>(at));
+      const old = restore ? await http<{ subject: string | null; body: string }>(`${at}/versions/${restore}`) : null;
+      const next = { ...now, ...body, ...(old ? { subject: old.subject ?? "", body: old.body } : {}) };
+      await http(at, send("PUT", await templateBody(next, next.status === "Published")));
+      return template(id, !!restore);
     },
     del: ([id]) => http(`/notifications/templates/${number(id)}`, send("DELETE")),
   },

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { CircleAlert, CircleCheck, CircleX, Clock, FileText, Plane, TrendingUp } from "lucide-react";
 import { requestColumns } from "../lib/requestColumns";
 import { useData } from "../lib/useData";
+import type { Loaded } from "../lib/useData";
 import { ago, inRange, naira } from "../lib/format";
 import type { Dashboard as Data, RequestRow } from "../types";
 import { Card, DateRange, Loading, PageHeader, StatusDot, Table, Toggle } from "./ui";
@@ -23,7 +24,7 @@ export function StatCard({ label, value, icon, tone, change, since = "from last 
   );
 }
 
-const series = () => [["Queue", "#f5a623"], ["In Progress", "#2f80ed"], ["Review", "#7c5cdb"], ["Approved", "#2a9d62"], ["Declined", "#e5485d"]] as const;
+const series = () => [["Queue", "#f5a623"], ["In Progress", "#2f80ed"], ["Review", "#7c5cdb"], ["Approved", "#2a9d62"], ["Declined", "#e5485d"], ["Cancelled", "#8a9196"]] as const;
 /* The same table worked out from real requests: one row for each group, one column for each status. */
 const DAYS: Record<string, number> = { Weekly: 7, Monthly: 30, Yearly: 365 };
 function counted(all: RequestRow[], period: string, percent: boolean) {
@@ -50,7 +51,7 @@ function TrendChart({ rows, percent }: { rows: number[][]; percent: boolean }) {
         {GROUPS.map((g, i) => (
           <g key={g}>
             {rows[i].map((v, j) => {
-              const x = L + group * i + (group - 5 * 28 + 4) / 2 + j * 28;
+              const x = L + group * i + (group - SERIES.length * 28 + 4) / 2 + j * 28;
               return <g key={j}><title>{`${g}, ${SERIES[j][0]}: ${show(v)}`}</title><path d={`M${x} ${y(0)}V${y(v) + 4}q0-4 4-4h16q4 0 4 4V${y(0)}z`} fill={SERIES[j][1]} /><text x={x + 12} y={y(v) - 7} textAnchor="middle" fontSize={percent || top < 1000 ? 11 : 9} fontWeight="500" fill="#263238">{percent || v < 10000 ? show(v) : `${Math.round(v / 1000)}k`}</text></g>;
             })}
             <text x={L + group * (i + 0.5)} y={H - 8} textAnchor="middle" fontSize="13" fill="#263238">{g}</text>
@@ -65,8 +66,8 @@ export default function Dashboard() {
   const [range, setRange] = useState({ from: "", to: "" });
   const [numbers, setNumbers] = useState(false);
   const [period, setPeriod] = useState("Weekly");
-  const { data, error, reload } = useData<Data>("/dashboard");
-  const { data: all } = useData<RequestRow[]>("/requests");
+  const { data, error, reload } = useOutletContext<Loaded<Data>>();
+  const { data: all } = useData<RequestRow[]>("/requests/rows");
   if (!data) return <Loading error={error} retry={reload} />;
 
   const pending = range.from || range.to ? (all ?? []).filter((r) => r.status === "Queue" && inRange(r.date, range)).slice(0, 5) : data.pending;

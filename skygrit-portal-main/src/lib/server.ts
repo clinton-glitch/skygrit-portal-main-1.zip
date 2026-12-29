@@ -1,9 +1,9 @@
 import { HANDLERS } from "../data/arrangements";
 import type { Arranged } from "../data/arrangements";
-import type { Activity, Client, Dashboard, ListItem, Passenger, RequestDetail, RequestRow, Section, Status, Unit } from "../types";
+import type { Activity, Client, Dashboard, ListItem, Passenger, Payment, RequestDetail, RequestRow, Section, Status, Unit } from "../types";
 import { DISRUPTIONS } from "./csv";
 import type { NewPassenger } from "./csv";
-import { RESOLUTIONS, isGeneral } from "./clientRules";
+import { RESOLUTIONS } from "./clientRules";
 import { download, http, open, serverUser } from "./http";
 import type { ApiError } from "./http";
 import { messages } from "./serverMessages";
@@ -11,17 +11,17 @@ import { paidCabins, policies } from "./serverPolicies";
 import { reports } from "./serverReports";
 import { settings } from "./serverSettings";
 import { staff } from "./serverStaff";
-import { LISTS, all, cash, codes, flip, forgetLists, labels, lists, long, major, minor, number, onOff, place, saveItem, send, stamp, utc, words } from "./serverShared";
+import { LISTS, all, cash, codes, flip, forgetLists, labels, list, lists, long, major, minor, number, onOff, place, saveItem, send, stamp, utc, words } from "./serverShared";
 import type { ApiItem, Area } from "./serverShared";
 
 /* Connects the pages to the Skygrit server. The pages keep their own words and paths; this file changes both ways between those and
-   the server's. The server's API: https://skygrit-api.juneinfra.com/swagger-ui/index.html */
+   the server's. The server's API: /swagger-ui/index.html on VITE_API_URL */
 
 /* ---- Clients */
 type Options = Record<"refund" | "rebooking" | "reprotection" | "compensation" | "accommodation", boolean>;
-export interface ApiClient { id: number; clientName: string; internalAccount: string | null; email: string; businessUnit: { id: number; name: string } | null; type: string; category: string; fares: string | null; status: string; resolutionOptions: Options | null; updatedAt: string }
+export interface ApiClient { id: number; clientName: string; managementType: "SPECIFIC" | "GENERAL"; internalAccount: string | null; email: string; businessUnit: { id: number; name: string } | null; type: string; category: string; fares: string | null; status: string; resolutionOptions: Options | null; updatedAt: string }
 interface Level { name: string; approverType: string; departmentId?: number | null; userId?: number | null }
-interface ApiWorkflow { resolutionOptions: Options; flowType: "SEMI_AUTOMATED" | "FULLY_AUTOMATED"; showRefundForInvoluntary: boolean; retryMethod: string; approvalMode: string; notifyApprovers: boolean; levels: Level[] | null }
+interface ApiWorkflow { resolutionOptions: Options; flowType: "SEMI_AUTOMATED" | "FULLY_AUTOMATED"; showRefundForInvoluntary: boolean; retryMethod: string; paymentTrigger?: "AUTOMATIC" | "MANUAL"; passengerCancellation?: { allowed: boolean; basis: "STATUS" | "HOURS"; hours: number | null }; approvalMode: string; notifyApprovers: boolean; levels: Level[] | null }
 const TYPES: Record<string, string> = { DIRECT_SALES: "Direct Sales", INDIRECT_SALES: "Indirect Sales" };
 const CATEGORIES: Record<string, string> = { CORPORATE: "Corporate", NON_CORPORATE: "Non-Corporate" };
 const FARES: Record<string, string> = { REGULAR: "Regular", DISCOUNTED_PROMOTIONAL: "Discounted/Promotional", NONE: "-" };
@@ -30,10 +30,11 @@ const key = (option: string) => option.toLowerCase() as keyof Options;
 const chosen = (o: Options | null) => RESOLUTIONS.filter((r) => o?.[key(r)]);
 const asOptions = (names: string[]) => Object.fromEntries(RESOLUTIONS.map((r) => [key(r), names.includes(r)])) as Options;
 
-const toWorkflow = (w: ApiWorkflow, options: Options | null): Client["workflow"] => ({ options: chosen(options), mode: w.flowType === "FULLY_AUTOMATED" ? "full" : "semi", involuntary: w.showRefundForInvoluntary, voluntary: true, retry: w.retryMethod.toLowerCase() as Client["workflow"]["retry"] });
+const toCancel = (c: ApiWorkflow["passengerCancellation"]): Client["workflow"]["cancel"] => ({ until: !c ? "hours" : !c.allowed ? "never" : c.basis === "STATUS" ? "sent" : "hours", hours: c?.hours ?? 48 });
+const toWorkflow = (w: ApiWorkflow, options: Options | null): Client["workflow"] => ({ options: chosen(options), mode: w.flowType === "FULLY_AUTOMATED" ? "full" : "semi", involuntary: w.showRefundForInvoluntary, voluntary: true, retry: w.retryMethod.toLowerCase() as Client["workflow"]["retry"], pay: w.paymentTrigger === "MANUAL" ? "manual" : "automatic", cancel: toCancel(w.passengerCancellation) });
 export const toClient = (c: ApiClient): Client => ({
-  id: `CL-${c.id}`, name: c.clientName, account: c.internalAccount ?? "-", email: c.email, type: TYPES[c.type] ?? c.type, unit: c.businessUnit?.name ?? "-", category: CATEGORIES[c.category] ?? c.category,
-  fares: FARES[c.fares ?? "NONE"] ?? "-", updated: stamp(c.updatedAt).slice(0, 10), status: onOff(c.status), workflow: { options: chosen(c.resolutionOptions), mode: "semi", involuntary: true, voluntary: true, retry: "manual" },
+  id: `CL-${c.id}`, name: c.clientName, management: c.managementType === "GENERAL" ? "General" : "Specific", account: c.internalAccount ?? "-", email: c.email, type: TYPES[c.type] ?? c.type, unit: c.businessUnit?.name ?? "-", category: CATEGORIES[c.category] ?? c.category,
+  fares: FARES[c.fares ?? "NONE"] ?? "-", updated: stamp(c.updatedAt).slice(0, 10), status: onOff(c.status), workflow: { options: chosen(c.resolutionOptions), mode: "semi", involuntary: true, voluntary: true, retry: "manual", pay: "automatic", cancel: toCancel(undefined) },
 });
 const flowPath = (id: string) => (id === "default" ? "/workflows/default" : `/clients/${number(id)}/workflow`);
 /* A ticked option still doesn't reach a passenger when it is off for the whole airline, isn't offered for their kind of disruption,
@@ -57,7 +58,7 @@ async function limits(clientId: number | null): Promise<Client["limits"]> {
 async function client(id: string): Promise<Client> {
   const everyone = id === "default";
   const [flow, found] = await Promise.all([http<ApiWorkflow>(flowPath(id)), limits(everyone ? null : Number(number(id))).catch(() => undefined)]);
-  if (everyone) return { id, name: "All clients", account: "-", email: "-", type: "-", unit: "-", category: "-", fares: "-", updated: "-", status: "Active", workflow: toWorkflow(flow, flow.resolutionOptions), limits: found };
+  if (everyone) return { id, name: "All clients", management: "General", account: "-", email: "-", type: "-", unit: "-", category: "-", fares: "-", updated: "-", status: "Active", workflow: toWorkflow(flow, flow.resolutionOptions), limits: found };
   const c = await http<ApiClient>(`/clients/${number(id)}`);
   return { ...toClient(c), workflow: toWorkflow(flow, c.resolutionOptions), limits: found };
 }
@@ -68,7 +69,8 @@ async function saveWorkflow(id: string, w: Client["workflow"]) {
   if (w.mode === "semi" && !levels.length && id !== "default") levels = (await http<ApiWorkflow>("/workflows/default")).levels ?? [];
   if (!levels.length) levels = ["Verification", "Approval"].map((name) => ({ name, approverType: "ANY_AUTHORISED_USER" }));
   await http(flowPath(id), send("PUT", {
-    resolutionOptions: asOptions(w.options), flowType: w.mode === "full" ? "FULLY_AUTOMATED" : "SEMI_AUTOMATED", showRefundForInvoluntary: w.involuntary, retryMethod: RETRY[w.retry],
+    resolutionOptions: asOptions(w.options), flowType: w.mode === "full" ? "FULLY_AUTOMATED" : "SEMI_AUTOMATED", showRefundForInvoluntary: w.involuntary, retryMethod: RETRY[w.retry], paymentTrigger: w.pay === "manual" ? "MANUAL" : "AUTOMATIC",
+    passengerCancellation: { allowed: w.cancel.until !== "never", basis: w.cancel.until === "hours" ? "HOURS" : "STATUS", hours: w.cancel.hours },
     approvalMode: now.approvalMode, notifyApprovers: now.notifyApprovers, levels: w.mode === "full" ? [] : levels.map(({ name, approverType, departmentId, userId }) => ({ name, approverType, departmentId, userId })),
   }));
   return client(id);
@@ -77,7 +79,7 @@ async function clientBody(f: Omit<Client, "id">) {
   const unit = (await units()).find((u) => u.name === f.unit);
   if (!unit) throw new Error("Please choose a business unit.");
   const given = (v: string) => (v && v !== "-" ? v : null);
-  return { clientName: f.name, internalAccount: given(f.account), email: given(f.email), managementType: isGeneral(f.name) ? "GENERAL" : "SPECIFIC", businessUnitId: Number(number(unit.id)), type: flip(TYPES)[f.type], category: flip(CATEGORIES)[f.category], fares: flip(FARES)[f.fares] ?? "NONE", resolutionOptions: f.workflow ? asOptions(f.workflow.options) : null };
+  return { clientName: f.management === "General" ? null : f.name, internalAccount: given(f.account), email: given(f.email), managementType: f.management === "General" ? "GENERAL" : "SPECIFIC", businessUnitId: Number(number(unit.id)), type: flip(TYPES)[f.type], category: flip(CATEGORIES)[f.category], fares: flip(FARES)[f.fares] ?? "NONE", resolutionOptions: f.workflow ? asOptions(f.workflow.options) : null };
 }
 
 /* ---- Business units */
@@ -87,8 +89,9 @@ const units = async () => (await all<ApiUnit>("/business-units")).map(toUnit);
 
 /* ---- Disrupted passengers */
 interface ApiPassenger { id: string; pnr: string; ticketNumber: string; ticketGenerated: boolean; firstName: string; lastName: string; email: string | null; phone: string | null; flightNumber: string; departureAirport: string; arrivalAirport: string; scheduledDeparture: string; disruptionType: string; cabinType: string | null; ticketClass: string | null; routeType: string | null; clientId: number | null; status: string; updatedAt: string }
-export async function passengers(): Promise<Passenger[]> {
-  const [rows, cabin, fare] = await Promise.all([all<ApiPassenger>("/disrupted-passengers"), labels("Cabin Types"), labels("Ticket Classes")]);
+/* named adds the airline's own cabin and ticket class names, for a page that shows them. */
+export async function passengers(named = false): Promise<Passenger[]> {
+  const [rows, cabin, fare] = await Promise.all([all<ApiPassenger>("/disrupted-passengers"), named ? labels("Cabin Types") : words, named ? labels("Ticket Classes") : words]);
   return rows.map((p) => ({
     id: p.id, pnr: p.pnr, ticket: p.ticketGenerated ? "" : p.ticketNumber, first: p.firstName, last: p.lastName, email: p.email ?? "", phone: p.phone ?? "", flight: p.flightNumber, from: p.departureAirport, to: p.arrivalAirport,
     departs: stamp(p.scheduledDeparture).slice(0, 16), disruption: DISRUPTIONS[p.disruptionType] ?? words(p.disruptionType), cabin: cabin(p.cabinType), ticketClass: fare(p.ticketClass), status: onOff(p.status), updated: stamp(p.updatedAt).slice(0, 10), flightType: words(p.routeType), clientId: p.clientId ? `CL-${p.clientId}` : "",
@@ -136,7 +139,7 @@ interface ApiRequest {
    IN_PROGRESS has one approval and waits for the next person, and REVIEW is on hold: both are Review. */
 export const STATES: Record<string, Status> = { PENDING: "Queue", QUEUE: "Queue", IN_PROGRESS: "Review", REVIEW: "Review", APPROVED: "In Progress", PROCESSING: "In Progress", SUCCESSFUL: "Approved", FAILED: "Declined", DECLINED: "Declined", CANCELLED: "Cancelled" };
 const PAID = ["APPROVED", "PROCESSING", "SUCCESSFUL"];
-const EVENTS: Record<string, string> = { SUBMITTED: "Request submitted", ELIGIBILITY_CHECKED: "Automated eligibility check", ASSIGNED: "Assigned for review", LEVEL_APPROVED: "Approved", AMOUNT_CHANGED: "Amount changed", APPROVED: "All approvals done", SENT_TO_REVIEW: "Sent for review", RESUMED: "Back from review", DECLINED: "Request declined", PROCESSING: "Sent to be carried out", FULFILMENT_UPDATED: "Details updated", SUCCESSFUL: "Request completed", FAILED: "Request couldn't be completed" };
+const EVENTS: Record<string, string> = { SUBMITTED: "Request submitted", ELIGIBILITY_CHECKED: "Automated eligibility check", ASSIGNED: "Assigned for review", LEVEL_APPROVED: "Approved", AMOUNT_CHANGED: "Amount changed", APPROVED: "All approvals done", SENT_TO_REVIEW: "Sent for review", RESUMED: "Back from review", DECLINED: "Request declined", PROCESSING: "Sent to be carried out", FULFILMENT_UPDATED: "Details updated", SUCCESSFUL: "Request completed", FAILED: "Request couldn't be completed", CANCELLED: "Cancelled by the passenger" };
 const SYSTEMS: Record<string, string> = { PAYMENT: "Payment partner", AIRLINE: "Airline system", HOTEL: "Hotel provider", COMMUNICATION: "Messaging provider", MANUAL: "Airline staff" };
 /* Leaves out anything the airline didn't send. */
 const section = (title: string, rows: [string, string | null | undefined][]): Section[] => { const fields = rows.filter(([, v]) => v).map(([label, value]) => ({ label, value: value! })); return fields.length ? [{ title, fields }] : []; };
@@ -146,6 +149,8 @@ async function requests(): Promise<RequestDetail[]> {
   return rows.map((r) => ({ ...toRow(r), clientId: r.clientId ? `CL-${r.clientId}` : null, policyId: null, history: [], messages: [], documents: [], verification: null,
     sections: [{ title: "Booking", fields: [{ label: "Reason", value: r.refundReason ? words(r.refundReason) : "-" }, { label: "Ticket Class", value: fare(r.ticketClass) || "-" }], compare: [{ title: "Current Flight", tone: "red" as const, fields: [{ label: "Flight Number", value: r.flightNumber }] }] }] }));
 }
+/* Only what the Dashboard needs. */
+const requestRows = async () => (await all<ApiSummary>("/requests")).map(toRow);
 const toRow = (r: ApiSummary): RequestRow => {
   const refund = r.category === "REFUND";
   return { id: r.reference, date: stamp(r.submittedAt), customer: r.customerName, type: words(r.category), email: r.email ?? "-", phone: r.phone ?? "", amount: major(r.amountMinor), unit: r.businessUnitName ?? "-", status: STATES[r.status] ?? "Pending", refundId: refund ? r.reference : null, refundValue: refund && PAID.includes(r.status) ? major(r.amountMinor) : null };
@@ -177,10 +182,17 @@ async function toFulfilment(category: string, a: Arranged): Promise<Fulfilment> 
 }
 
 const at = (id: string) => `/requests/${encodeURIComponent(id)}`;
+interface ApiPayouts { enabled: boolean; trigger: string; canPay: boolean; canRetry: boolean; inProgress: boolean; blockedReason: string | null; attempts: { status: Payment["attempts"][number]["status"]; amountMinor: number; providerReference: string | null; accountName: string | null; failureReason: string | null; startedBy: string; createdAt: string }[] }
+const toPayment = (p: ApiPayouts): Payment => ({
+  automatic: p.trigger === "AUTOMATIC", canPay: p.canPay, canRetry: p.canRetry, moving: p.inProgress, blocked: p.blockedReason,
+  attempts: p.attempts.map((a) => ({ status: a.status, amount: major(a.amountMinor), reference: a.providerReference, bankName: a.accountName, reason: a.failureReason, by: a.startedBy, at: long(a.createdAt) })),
+});
 async function request(id: string): Promise<RequestDetail> {
   const [r, messages, documents, cabin, fare] = await Promise.all([http<ApiRequest>(at(id)), http<{ sender: string; body: string; sentAt: string }[]>(`${at(id)}/messages`), http<{ id: string; fileName: string; sizeBytes: number; uploadedAt: string }[]>(`${at(id)}/documents`), labels("Cabin Types"), labels("Ticket Classes")]);
   const { passenger: p, booking: b, disruption: d, fare: f } = r;
   const type = words(r.category), refund = r.category === "REFUND", paid = PAID.includes(r.status);
+  /* Only a request that pays into a bank account has payments to show. */
+  const payouts = r.bankDetails && (refund || r.category === "COMPENSATION") ? await http<ApiPayouts>(`${at(id)}/payouts`) : null;
   const ups = r.history.filter((h) => h.type === "LEVEL_APPROVED"), [one, last] = [ups[0], ups.length > 1 ? ups[ups.length - 1] : undefined];
   return {
     id: r.reference, date: stamp(r.submittedAt), customer: `${p.firstName} ${p.lastName}`, type, email: p.email ?? "-", phone: p.phone ?? "", amount: major(r.approvedAmountMinor ?? r.calculatedAmountMinor), unit: b.businessUnitName ?? "-", status: STATES[r.status] ?? "Pending",
@@ -199,6 +211,7 @@ async function request(id: string): Promise<RequestDetail> {
     verification: one ? { verifier: one.actorName ?? "-", comment: one.note ?? "Approved", at: long(one.at), ...(last ? { approver: last.actorName ?? "-", approverComment: last.note ?? "Approved", approvedAt: long(last.at) } : {}) } : null,
     processing: r.processing ? { handler: SYSTEMS[r.processing.system] ?? HANDLERS[type], by: r.processing.handedBy ?? "", at: long(r.processing.handedAt) } : undefined,
     arranged: await fromFulfilment(r.fulfilment, r.completion?.paymentReference), failure: r.status === "FAILED" ? r.statusNote ?? "No reason was given." : undefined,
+    payment: payouts && (payouts.enabled || payouts.attempts.length) ? toPayment(payouts) : undefined,
   };
 }
 
@@ -246,8 +259,10 @@ export const server = {
       if (area === "dashboard") return dashboard();
       if (area === "clients") return id ? client(id) : (await all<ApiClient>("/clients")).map(toClient);
       if (area === "units") return units();
-      if (area === "passengers") return passengers();
-      if (area === "lists") return lists(true);
+      if (area === "passengers") return passengers(true);
+      if (area === "lists") return id ? list(id) : lists();
+      if (area === "requests" && id === "rows") return requestRows();
+      if (area === "requests" && rest[0] === "account-check") return http(`${at(id)}/payouts/account-check`);
       if (area === "requests") return id ? request(id) : requests();
       return unknown();
     };
@@ -263,19 +278,21 @@ export const server = {
       if (area === "units") { const { name, code, description } = body as Unit; return toUnit(await http<ApiUnit>("/business-units", send("POST", { name, code, description }))); }
       if (area === "passengers") return upload((body as { passengers: NewPassenger[] }).passengers);
       if (area === "lists" && id === "order") {
-        const { ids } = body as { ids: string[] }, now = await lists(true);
+        const { ids } = body as { ids: string[] }, now = await lists();
         try { for (const [i, x] of ids.entries()) { const item = now.find((l) => l.id === x); if (item && item.raw.displayOrder !== i + 1) await saveItem(item, { displayOrder: i + 1 }); } } finally { forgetLists(); }
-        return lists(true);
+        return lists();
       }
       if (area === "lists") {
-        const { list, label, code } = body as ListItem, slug = flip(LISTS)[list];
-        const top = Math.max(0, ...(await lists(true)).filter((x) => x.list === list).map((x) => x.raw.displayOrder));
+        const { list: name, label, code } = body as ListItem, slug = flip(LISTS)[name];
+        const top = Math.max(0, ...(await list(name, true)).map((x) => x.raw.displayOrder));
         const raw = await http<ApiItem>(`/lists/${slug}`, send("POST", { label, code, displayOrder: top + 1 }));
         forgetLists();
-        return { id: `${slug}~${raw.id}`, list, label, code: raw.code, active: raw.active, order: top + 1 };
+        return { id: `${slug}~${raw.id}`, list: name, label, code: raw.code, active: raw.active, order: top + 1 };
       }
       if (area === "requests") {
         if (action === "messages") await http(`${at(id)}/messages`, send("POST", { body: (body as { text: string }).text }));
+        else if (action === "pay") await http(`${at(id)}/process`, send("POST", { system: "PAYMENT" }));
+        else if (action === "pay-again") await http(`${at(id)}/payouts/retry`, send("POST", body));
         else if (action === "complete") {
           const { outcome, arranged, note } = body as { outcome: Status; arranged?: Arranged; note?: string };
           const { category } = await http<ApiRequest>(at(id));
@@ -306,7 +323,7 @@ export const server = {
         const { active, label } = body as Partial<ListItem>;
         try {
           if (active !== undefined) return await http(`${place(id)}/status`, send("PATCH", { active }));
-          const item = (await lists(true)).find((x) => x.id === id);
+          const item = (await list(LISTS[id.split("~")[0]], true)).find((x) => x.id === id);
           return item ? await saveItem(item, { label }) : unknown();
         } finally { forgetLists(); }
       }

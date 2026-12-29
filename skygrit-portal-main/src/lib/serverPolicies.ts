@@ -1,11 +1,11 @@
 import { careRules } from "../data/careRules";
 import { POLICY_CATEGORIES } from "../data/policyMatrix";
 import type { Policy } from "../types";
-import { ANY_CABIN, GENERAL, ROUTES, clientScope, policyName, storedName } from "./clientRules";
+import { ANY_CABIN, GENERAL, ROUTES, clientScope, policyName } from "./clientRules";
 import { DISRUPTIONS } from "./csv";
 import { ApiError, http } from "./http";
 import { flat, isFlat, rateNumber } from "./rate";
-import { all, codes, labels, lists, major, minor, number, send, stamp } from "./serverShared";
+import { all, codes, labels, list, major, minor, number, send, stamp } from "./serverShared";
 import type { Area } from "./serverShared";
 
 /* One server policy covers a cabin and a client, and holds separate rules for domestic, international and regional flights.
@@ -73,6 +73,8 @@ interface Rules {
 /* A policy for one named client always comes first, then one for a kind of client, then one for all clients. */
 const PRIORITY = { one: 100, kind: 50, all: 0 } as const;
 const STATUS = { DRAFT: "Draft", ACTIVE: "Active", INACTIVE: "Inactive" } as const;
+/* The name kept on the server has no flight type, because one server policy covers all three. */
+const serverName = (cabin: string, client: string) => [cabin, client].join("_");
 const split = (id: string) => {
   const [policyId, route] = id.split("~");
   return { policyId, route: ROUTES.find((r) => r.toUpperCase() === route) ?? ROUTES[0] };
@@ -141,17 +143,18 @@ const NEEDS: Record<string, string> = {
 const OURS = ["TECHNICAL", "OPERATIONAL", "CREW", "OVERBOOKING"];
 const codeOf = (from: Record<string, string>, label: string) => Object.keys(from).find((k) => from[k] === label)!;
 
-async function classesOf(rules?: Rules) {
-  const items = (await lists()).filter((x) => x.list === "Ticket Classes");
+async function classesOf(rules: Rules) {
+  const items = await list("Ticket Classes");
   const used = new Set(
-    [...(rules?.eligibility ?? []), ...(rules?.refundRules ?? []), ...(rules?.compensation?.amounts ?? [])].map((r) => r.ticketClass),
+    [...(rules.eligibility ?? []), ...(rules.refundRules ?? []), ...(rules.compensation?.amounts ?? [])].map((r) => r.ticketClass),
   );
   /* Every class that can be chosen now, plus any this policy already uses. */
   return items.filter((x) => x.active || used.has(x.code));
 }
 
 async function toPolicy(h: Header, route: string, rules?: Rules): Promise<Policy> {
-  const classes = await classesOf(rules),
+  /* The list of policies doesn't show ticket classes. */
+  const classes = rules ? await classesOf(rules) : [],
     cabin = h.cabinType ? (await labels("Cabin Types"))(h.cabinType) : ANY_CABIN,
     client = h.clientName ?? GENERAL;
   const row = (c: string) => rules?.eligibility?.find((r) => r.ticketClass === c),
@@ -174,13 +177,11 @@ async function toPolicy(h: Header, route: string, rules?: Rules): Promise<Policy
     excluded = pay?.excludedWhen ?? [];
   return {
     id: `${h.policyId}~${route.toUpperCase()}`,
-    name: h.name,
+    name: policyName(route, cabin, client),
     status: STATUS[h.status],
     summary: h.description ?? "",
     description: h.description ?? "",
     updated: stamp(h.updatedAt).slice(0, 10),
-    /* The name made at creation gets the flight type in front. A name typed by staff is shown as it is. */
-    policyName: h.name === storedName(cabin, client) ? policyName(route, cabin, client) : h.name,
     route,
     cabin,
     client,
@@ -333,7 +334,24 @@ const header = (h: Header, change: Partial<Header> = {}) => {
   return { name, description, cabinType, clientId, salesChannel, disruptionType, priority, effectiveFrom, effectiveTo };
 };
 
-async function save(id: string, body: Partial<Policy>) {
+type Change = Partial<Policy> & { clientId?: string };
+const TAKEN = "There is already a policy for this cabin and client. Open it and choose the flight type at the top.";
+
+/* What the policy covers. Its name is always made from the cabin and client. null means nothing changed. */
+async function toHeader(now: Policy, body: Change): Promise<Partial<Header> | null> {
+  const { cabin = now.cabin, client = now.client, description = now.description } = body;
+  const change: Partial<Header> = {};
+  if (description !== now.description) change.description = description;
+  if (cabin !== now.cabin) change.cabinType = (await codes("Cabin Types"))(cabin);
+  if (client !== now.client) {
+    if (!body.clientId) throw new Error("That client couldn't be found. Please refresh the page and choose it again.");
+    change.clientId = Number(number(body.clientId));
+    change.priority = PRIORITY[clientScope(client)];
+  }
+  return Object.keys(change).length ? { ...change, name: serverName(cabin, client) } : null;
+}
+
+async function save(id: string, body: Change) {
   const { h, rules, route } = await load(id);
   const now = await toPolicy(h, route, rules),
     next = { ...now, ...body };
@@ -349,8 +367,14 @@ async function save(id: string, body: Partial<Policy>) {
   const eligibility = body.matrix && !(sameClasses && same(next.matrix, now.matrix)) ? toEligible(next, code, rules) : null;
   const refund = body.refund && !(sameClasses && same(next.refund, now.refund)) ? toRules(next, code, rules) : null;
   const pay = body.compensation && !(sameClasses && same(next.compensation, now.compensation)) ? toPay(next, code, rules) : null;
-  if (next.name !== now.name || next.description !== now.description)
-    await http(at(id), send("PUT", header(h, { name: next.name, description: next.description })));
+  const change = await toHeader(now, body);
+  if (change)
+    try {
+      await http(at(id), send("PUT", header(h, change)));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) throw new Error(TAKEN, { cause: e });
+      throw e;
+    }
   if (eligibility) await http(`${to}/eligibility`, send("PUT", { rows: eligibility }));
   if (refund) await http(`${to}/refund-rules`, send("PUT", { rows: refund }));
   if (pay) await http(`${to}/compensation`, send("PUT", pay));
@@ -397,7 +421,7 @@ export const policies: Record<string, Area> = {
         const h = await http<Header>(
           "/policies",
           send("POST", {
-            name: storedName(cabin, client),
+            name: serverName(cabin, client),
             description,
             cabinType,
             clientId: clientId ? Number(number(clientId)) : null,
@@ -407,10 +431,10 @@ export const policies: Record<string, Area> = {
         return await toPolicy(h, route);
       } catch (e) {
         if (e instanceof ApiError && e.status === 409)
-          throw new Error("There is already a policy for this cabin and client. Open it and choose the flight type at the top.", { cause: e });
+          throw new Error(TAKEN, { cause: e });
         throw e;
       }
     },
-    put: ([id], body: Partial<Policy>) => save(id, body),
+    put: ([id], body: Change) => save(id, body),
   },
 };

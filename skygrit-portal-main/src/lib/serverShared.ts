@@ -55,35 +55,28 @@ export const LISTS: Record<string, string> = {
   "notification-categories": "Notification Categories",
 };
 type Listed = ListItem & { raw: ApiItem };
-let held: { at: number; lists: Promise<Listed[]> } | null = null;
-export function lists(fresh = false) {
-  if (fresh || !held || Date.now() - held.at > 60_000) {
-    const lists = Promise.all(
-      Object.entries(LISTS).map(async ([slug, list]) =>
-        (await http<ApiItem[]>(`/lists/${slug}`)).map((raw, i): Listed => ({
-          id: `${slug}~${raw.id}`,
-          list,
-          label: raw.label,
-          code: raw.code,
-          active: raw.active,
-          order: i + 1,
-          raw,
-        })),
-      ),
-    ).then((x) => x.flat());
-    held = { at: Date.now(), lists };
-    lists.catch(() => {
-      held = null;
+let held: Record<string, { at: number; items: Promise<Listed[]> }> = {};
+/* One list by its name. It is kept for a minute, because several parts of a page can need the same one. */
+export function list(name: string, fresh = false) {
+  if (fresh || !held[name] || Date.now() - held[name].at > 60_000) {
+    const slug = flip(LISTS)[name];
+    const items = http<ApiItem[]>(`/lists/${slug}`).then((rows) =>
+      rows.map((raw, i): Listed => ({ id: `${slug}~${raw.id}`, list: name, label: raw.label, code: raw.code, active: raw.active, order: i + 1, raw })),
+    );
+    held[name] = { at: Date.now(), items };
+    items.catch(() => {
+      delete held[name];
     });
   }
-  return held.lists;
+  return held[name].items;
 }
-export const labels = async (list: string) => {
-  const items = (await lists()).filter((x) => x.list === list);
+export const lists = async () => (await Promise.all(Object.values(LISTS).map((name) => list(name, true)))).flat();
+export const labels = async (name: string) => {
+  const items = await list(name);
   return (code?: string | null) => (code ? (items.find((x) => x.code === code)?.label ?? words(code)) : "");
 };
-export const codes = async (list: string) => {
-  const items = (await lists()).filter((x) => x.list === list);
+export const codes = async (name: string) => {
+  const items = await list(name);
   return (label: string) => items.find((x) => x.label === label)?.code ?? "";
 };
 export const place = (id: string) => `/lists/${id.replace("~", "/")}`;
@@ -92,7 +85,7 @@ export const saveItem = (x: Listed, change: object) =>
 
 /* After a change, the next page that needs the lists asks for them again. */
 export const forgetLists = () => {
-  held = null;
+  held = {};
 };
 
 /* A record's number without its prefix: CL-7 is 7 on the server. */

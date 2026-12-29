@@ -127,9 +127,9 @@ export default function Help() {
   const toast = useToast();
   const [tab, setTab] = useTab(HELP_TABS, "/help");
   const { data, error, reload } = useData<SupportRequest[]>("/support");
-  const { data: airline } = useData<SupportContact>("/contact");
-  const email = airline?.email || CONTACT.email;
   const [asking, setAsking] = useState(false);
+  const { data: airline } = useData<SupportContact>("/contact", asking || tab === "Contact Us");
+  const email = airline?.email || CONTACT.email;
   const ask = () => setAsking(true);
   const sent = (r: SupportRequest) => { setAsking(false); toast(`${r.subject} is ready in your email app.`); setTab("My Requests"); return reload(); };
   return (

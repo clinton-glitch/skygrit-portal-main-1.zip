@@ -1,5 +1,5 @@
 /* Calls to the Skygrit server, and the signed-in staff member's tokens. */
-const BASE = `${(import.meta.env.VITE_API_URL as string | undefined) ?? "https://skygrit-api.juneinfra.com"}/api/v1`;
+const BASE = `${import.meta.env.VITE_API_URL.replace(/\/+$/, "")}/api/v1`;
 
 export interface ServerUser { id: number; email: string; fullName: string; role: string; authorities: string[]; tenant: { name: string; airlineCode: string; defaultCurrency: string; timezone: string } }
 interface Tokens { access: string; refresh: string; user: ServerUser }

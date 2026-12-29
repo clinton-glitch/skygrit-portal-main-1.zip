@@ -7,7 +7,7 @@ import { BackLink, Button, Card, FormError, Input, Loading, Modal, ModalActions,
 import { api } from "../lib/api";
 import { useData } from "../lib/useData";
 import { useSave } from "../lib/useSave";
-import type { Approvals as Setup } from "../lib/serverStaff";
+import type { Approvals as Setup, Choice } from "../lib/serverStaff";
 
 const STEPS = ["Eligibility Checks", "Refund Calculation", "Passenger Acceptance", "Passenger Validation (OTP)", "In Progress", "Airline Internal Approval(s)", "Payment Processing", "Approved"];
 
@@ -35,6 +35,7 @@ function Editor({ setup, back }: { setup: Setup; back: string }) {
   const { busy, error, save } = useSave();
   const [s, setS] = useState(setup);
   const change = (i: number, patch: Partial<Setup["levels"][0]>) => setS({ ...s, levels: s.levels.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+  const { data: people = [] } = useData<Choice[]>("/approvers", s.levels.some((l) => l.approver === "User"));
   const incomplete = s.levels.some((l) => !l.name.trim() || (l.approver !== "Anyone" && !l.target));
 
   return (
@@ -51,12 +52,12 @@ function Editor({ setup, back }: { setup: Setup; back: string }) {
         <div className="mt-8 mb-3 flex items-center justify-between"><h3 className="font-semibold">Approval Levels</h3><button type="button" disabled={s.levels.length >= 5} onClick={() => setS({ ...s, levels: [...s.levels, { name: "", approver: "Department", target: "" }] })} className="flex items-center gap-2 font-medium text-brand hover:underline disabled:text-nav"><Plus className="size-4" aria-hidden />Add Approval Level</button></div>
         <ol className="space-y-4">{s.levels.map((l, i) => (
           <li key={i} className="flex gap-4 rounded-lg border border-line p-5"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#d6e4fb] text-sm font-semibold text-brand">{i + 1}</span>
-            <div className="grid flex-1 gap-4 sm:grid-cols-2"><Input label="Approval Level Name" value={l.name} onChange={(e) => change(i, { name: e.target.value })} /><Labeled label="Approver Type">{(id) => <PlainSelect id={id} options={Object.values(KINDS)} value={KINDS[l.approver]} onChange={(e) => change(i, { approver: (Object.keys(KINDS) as (keyof typeof KINDS)[]).find((k) => KINDS[k] === e.target.value)!, target: "" })} />}</Labeled>{l.approver !== "Anyone" && <div className="sm:col-span-2"><Labeled label={l.approver === "User" ? "Select User" : "Select Department"}>{(id) => { const from = l.approver === "User" ? setup.people : departments; return <PlainSelect id={id} placeholder={l.approver === "User" ? "Select a user" : "Select a department"} options={from.map((x) => x.name)} value={from.find((x) => x.id === l.target)?.name ?? ""} onChange={(e) => change(i, { target: from.find((x) => x.name === e.target.value)?.id ?? "" })} />; }}</Labeled>{l.approver === "Department" && <button type="button" onClick={() => setAdding(true)} className="mt-2 text-[13px] font-medium text-brand hover:underline">Add a department</button>}</div>}</div>
+            <div className="grid flex-1 gap-4 sm:grid-cols-2"><Input label="Approval Level Name" value={l.name} onChange={(e) => change(i, { name: e.target.value })} /><Labeled label="Approver Type">{(id) => <PlainSelect id={id} options={Object.values(KINDS)} value={KINDS[l.approver]} onChange={(e) => change(i, { approver: (Object.keys(KINDS) as (keyof typeof KINDS)[]).find((k) => KINDS[k] === e.target.value)!, target: "" })} />}</Labeled>{l.approver !== "Anyone" && <div className="sm:col-span-2"><Labeled label={l.approver === "User" ? "Select User" : "Select Department"}>{(id) => { const from = l.approver === "User" ? people : departments; return <PlainSelect id={id} placeholder={l.approver === "User" ? "Select a user" : "Select a department"} options={from.map((x) => x.name)} value={from.find((x) => x.id === l.target)?.name ?? ""} onChange={(e) => change(i, { target: from.find((x) => x.name === e.target.value)?.id ?? "" })} />; }}</Labeled>{l.approver === "Department" && <button type="button" onClick={() => setAdding(true)} className="mt-2 text-[13px] font-medium text-brand hover:underline">Add a department</button>}</div>}</div>
             <button type="button" aria-label={`Remove level ${i + 1}`} disabled={s.levels.length < 2} onClick={() => setS({ ...s, levels: s.levels.filter((_, j) => j !== i) })} className="self-start rounded p-2 text-ink-2 hover:bg-field disabled:text-nav"><Trash2 className="size-4" /></button>
           </li>))}</ol>
         <label className="mt-8 flex gap-3 rounded-lg border border-line bg-field p-5"><input type="checkbox" checked={s.notify} onChange={(e) => setS({ ...s, notify: e.target.checked })} className="mt-0.5 size-[18px] shrink-0 accent-brand" /><span><span className="font-medium">Enable Approval Request Notifications</span><span className="mt-1 block text-[13px] leading-5 text-ink-2">Once active, configured departments and users will automatically receive email notifications whenever a refund request enters their approval queue.</span></span></label>
       </Card>
-      {adding && <AddDepartment onClose={() => setAdding(false)} onSaved={() => { setAdding(false); toast("The department was added."); void api.get<Setup>(`/approvals/${setup.id}`).then((d) => setDepartments(d.departments)); }} />}
+      {adding && <AddDepartment onClose={() => setAdding(false)} onSaved={() => { setAdding(false); toast("The department was added."); void api.get<Choice[]>("/departments").then(setDepartments); }} />}
     </>
   );
 }

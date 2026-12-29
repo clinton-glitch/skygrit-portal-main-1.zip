@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 
-/* Loads data for a page and can load it again after a change. */
-export function useData<T>(path: string) {
+export type Loaded<T> = ReturnType<typeof useData<T>>;
+
+/* Loads data for a page and can load it again after a change. While needed is false nothing is asked for, so a page
+   can wait until a tab or dialog that shows the data is open. */
+export function useData<T>(path: string, needed = true) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -13,10 +16,11 @@ export function useData<T>(path: string) {
   }, [path]);
 
   useEffect(() => {
+    if (!needed) return;
     let live = true;
     api.get<T>(path).then((d) => { if (live) { setData(d); setError(""); } }, (e: Error) => { if (live) setError(e.message); });
     return () => { live = false; };
-  }, [path]);
+  }, [path, needed]);
 
   return { data, setData, error, loading, reload };
 }

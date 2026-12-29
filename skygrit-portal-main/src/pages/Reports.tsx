@@ -5,6 +5,7 @@ import { BedDouble, CircleAlert, CircleCheck, Clock, Download, FileText, Message
 import { StatCard } from "../components/Dashboard";
 import { useToast } from "../components/toast";
 import { Button, Card, Chip, DateRange, Loading, PageHeader, Table, Tabs } from "../components/ui";
+import { REPORT_TABS } from "../data/reports";
 import type { Report } from "../data/reports";
 import { downloadCsv, inRange } from "../lib/format";
 import type { Range } from "../lib/format";
@@ -27,21 +28,15 @@ function DataTable({ title, head, rows, filter, more, range }: { title: string; 
   );
 }
 
-export default function Reports() {
-  const { tab: param = "overview" } = useParams();
-  const navigate = useNavigate();
+function TabReport({ tab, range, setRange }: { tab: string; range: Range; setRange: (r: Range) => void }) {
   const toast = useToast();
-  const [range, setRange] = useState<Range>({ from: "", to: "" });
-  const { data: reports, error, reload } = useData<Record<string, Report>>("/reports");
-  if (!reports) return <Loading error={error} retry={reload} />;
-  const tab = Object.keys(reports).find((k) => k.toLowerCase() === param) ?? "Overview";
-  const { stats, columns, blocks } = reports[tab];
+  const { data, error, reload } = useData<Report>(`/reports/${tab}`);
+  if (!data) return <Loading error={error} retry={reload} />;
+  const { stats, columns, blocks } = data;
   const exportStats = (name: string) => downloadCsv(slug(name), ["Metric", "Value"], stats.map(([l, v]) => [l, v]));
 
   return (
     <>
-      <PageHeader title="Reports & Analytics" sub="Figures from your live requests, passengers and messages" />
-      <Tabs items={Object.keys(reports)} value={tab} onChange={(t) => navigate(`/reports/${t.toLowerCase()}`)} />
       <div className="no-print mt-7 mb-6 flex flex-wrap items-center gap-3"><DateRange value={range} onChange={setRange} /><span className="mr-auto text-[13px] text-muted">{range.from || range.to ? "Dates apply to the tables below" : ""}</span><Button onClick={() => window.print()}><Download className="size-4" aria-hidden />Export PDF</Button><Button look="primary" onClick={() => { exportStats(`skygrit-${tab}`); toast(`${tab} figures downloaded.`); }}><Download className="size-4" aria-hidden />Export CSV</Button></div>
       <div className={`grid gap-6 sm:grid-cols-2 ${columns === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>{stats.map(([label, value, icon, tone]) => <StatCard key={label} label={label} value={value} tone={tone} icon={ICONS[icon]} />)}</div>
       <div className="mt-6 space-y-6">
@@ -51,6 +46,20 @@ export default function Reports() {
           return null;
         })}
       </div>
+    </>
+  );
+}
+
+export default function Reports() {
+  const { tab: param = "overview" } = useParams();
+  const navigate = useNavigate();
+  const [range, setRange] = useState<Range>({ from: "", to: "" });
+  const tab = REPORT_TABS.find((k) => k.toLowerCase() === param) ?? "Overview";
+  return (
+    <>
+      <PageHeader title="Reports & Analytics" sub="Figures from your live requests, passengers and messages" />
+      <Tabs items={REPORT_TABS} value={tab} onChange={(t) => navigate(`/reports/${t.toLowerCase()}`)} />
+      <TabReport key={tab} tab={tab} range={range} setRange={setRange} />
     </>
   );
 }

@@ -33,7 +33,7 @@ export default function Clients() {
       <PageHeader title="Client Management" sub="Configure and define workflows for different client types" />
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <Tabs items={CLIENT_TABS} value={tab} onChange={(t) => { setTab(t); setPage(0); }} />
-        <div className="no-print flex flex-wrap gap-3"><ButtonLink to="/clients/new" look="primary"><Plus className="size-4" aria-hidden />Add New Client</ButtonLink><ButtonLink to="/clients/default/workflow">All clients</ButtonLink><ButtonLink to="/clients/units" className="border-transparent! text-brand!">Business Units<ChevronRight className="size-4" aria-hidden /></ButtonLink></div>
+        <div className="no-print flex flex-wrap gap-3"><ButtonLink to="/clients/new" look="primary"><Plus className="size-4" aria-hidden />Add New Client</ButtonLink><ButtonLink to="/clients/units" className="border-transparent! text-brand!">Business Units<ChevronRight className="size-4" aria-hidden /></ButtonLink></div>
       </div>
       <Card>
         <ListToolbar search={search} onSearch={(v) => { setSearch(v); setPage(0); }} placeholder="Search by name or client ID" filters={{ "Business unit": units, Type: ["Direct Sales", "Indirect Sales"] }} picked={picked} onPick={setPicked} onRefresh={reload}

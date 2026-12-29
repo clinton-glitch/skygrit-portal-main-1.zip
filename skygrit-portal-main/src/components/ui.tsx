@@ -63,8 +63,8 @@ export function Tabs({ items, value, onChange, small }: { items: string[]; value
 const CHIP: Record<string, string> = {
   Commercial: "bg-[#defaff] text-[#0b6d7f]", "Non-Commercial": "bg-[#ffe1e1] text-[#a82121]", Others: "bg-[#f1f1f1] text-[#111827]",
   "Direct Sales": "bg-[#e6ffef] text-[#0f7a37]", "Indirect Sales": "bg-[#dbe7ff] text-[#1d4fc4]", Corporate: "bg-[#ffeccc] text-[#8a5200]", "Non-Corporate": "bg-[#f1e3ff] text-[#7a2fc0]",
-  Active: "bg-[#dcfce7] text-[#00702b]", Published: "bg-[#dcfce7] text-[#00702b]", Completed: "bg-[#dcfce7] text-[#00702b]", Reconciled: "bg-[#dcfce7] text-[#00702b]", Submitted: "bg-[#dcfce7] text-[#00702b]",
-  Inactive: "bg-[#eef0f2] text-ink-2", Draft: "bg-[#f4f4f4] text-ink", Pending: "bg-[#fef3c7] text-[#8a5200]", Processing: "bg-[#fef3c7] text-[#8a5200]", Cancelled: "bg-[#ffe1e1] text-[#a82121]", Current: "bg-brand-soft text-brand",
+  Active: "bg-[#dcfce7] text-[#00702b]", Published: "bg-[#dcfce7] text-[#00702b]", Completed: "bg-[#dcfce7] text-[#00702b]", Paid: "bg-[#dcfce7] text-[#00702b]", Reconciled: "bg-[#dcfce7] text-[#00702b]", Submitted: "bg-[#dcfce7] text-[#00702b]",
+  Inactive: "bg-[#eef0f2] text-ink-2", Draft: "bg-[#f4f4f4] text-ink", Pending: "bg-[#fef3c7] text-[#8a5200]", Processing: "bg-[#fef3c7] text-[#8a5200]", Cancelled: "bg-[#ffe1e1] text-[#a82121]", Failed: "bg-[#ffe1e1] text-[#a82121]", "Needs checking": "bg-[#fef3c7] text-[#8a5200]", Current: "bg-brand-soft text-brand",
 };
 export const Chip = ({ children }: { children: string }) => <span className={cx("inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap", CHIP[children] ?? "bg-[#e7ecf6] text-[#2c4a7d]")}>{children}</span>;
 

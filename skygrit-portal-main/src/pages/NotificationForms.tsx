@@ -47,11 +47,10 @@ function TemplateEditor({ template, clients }: { template?: Template; clients: s
 }
 export function TemplateForm() {
   const { id } = useParams();
-  const { data, error, reload } = useData<Template[]>("/templates");
-  const { data: clients } = useData<Client[]>("/clients");
-  if (!data || !clients) return <Loading error={error} retry={reload} />;
-  const t = data.find((x) => x.id === id);
-  return id && !t ? <Loading error="We couldn't find that template." /> : <TemplateEditor key={id ?? "new"} template={t} clients={clients.map((c) => c.name)} />;
+  const { data: t, error, reload } = useData<Template>(`/templates/${id}/edit`, !!id);
+  const { data: clients, error: noClients, reload: again } = useData<Client[]>("/clients");
+  if (!clients || (id && t?.id !== id)) return <Loading error={error || noClients} retry={() => { if (id) void reload(); void again(); }} />;
+  return <TemplateEditor key={id ?? "new"} template={id && t ? { ...t, client: clients.find((c) => c.id === t.client)?.name ?? t.client } : undefined} clients={clients.map((c) => c.name)} />;
 }
 
 export function TemplateDetails() {
@@ -61,7 +60,7 @@ export function TemplateDetails() {
   const [tab, setTab] = useTab(TEMPLATE_TABS, `/notifications/templates/${id}`);
   const { busy, save } = useSave();
   if (!t) return <Loading error={error} retry={reload} />;
-  const restore = (v: Template["versions"][0]) => save(async () => { try { setData(await api.put<Template>(`/templates/${id}`, { subject: v.subject, body: v.body, note: `Restored version ${v.version}` })); toast(`Version ${v.version} was restored.`); } catch (e) { toast((e as Error).message, true); } });
+  const restore = (v: Template["versions"][0]) => save(async () => { try { setData(await api.put<Template>(`/templates/${id}`, { restore: v.version })); toast(`Version ${v.version} was restored.`); } catch (e) { toast((e as Error).message, true); } });
   const sms = fill(t.body).replace(/\s*\n+\s*/g, " ");
   const u = t.usage, share = (n: number) => (u?.total ? Math.round((n / u.total) * 1000) / 10 : 0);
   const bar = (label: string, value: string, pct: number, color: string, note?: string) => <div><p className="flex justify-between"><span>{label}</span><span className="font-medium" style={{ color }}>{value}</span></p><div className="mt-1.5 h-1.5 rounded-full bg-[#dfe3e7]"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} /></div>{note && <p className="mt-1 text-xs text-ink-2">{note}</p>}</div>;
@@ -110,11 +109,11 @@ function TriggerEditor({ trigger, templates, events }: { trigger?: Trigger; temp
 }
 export function TriggerForm() {
   const { id } = useParams();
-  const { data, error, reload } = useData<Trigger[]>("/triggers");
+  const { data, error, reload } = useData<Trigger[]>("/triggers", !!id);
   const { data: templates } = useData<Template[]>("/templates");
   const { data: events } = useData<{ event: string; label: string }[]>("/triggers/events");
-  if (!data || !templates || !events) return <Loading error={error} retry={reload} />;
-  const t = data.find((x) => x.id === id);
+  if ((id && !data) || !templates || !events) return <Loading error={error} retry={reload} />;
+  const t = id ? data?.find((x) => x.id === id) : undefined;
   return id && !t ? <Loading error="We couldn't find that trigger rule." /> : <TriggerEditor key={id ?? "new"} trigger={t} events={events} templates={templates.map((x) => x.name)} />;
 }
 

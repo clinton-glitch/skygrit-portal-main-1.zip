@@ -11,8 +11,9 @@ import { downloadCsv } from "../lib/format";
 import { policyRef } from "../lib/clientRules";
 import { findPolicy } from "../lib/policyMatch";
 import { useData } from "../lib/useData";
+import { useList } from "../lib/useList";
 import { useSave } from "../lib/useSave";
-import type { Client, ListItem, Passenger, Policy } from "../types";
+import type { Client, Passenger, Policy } from "../types";
 
 /* A passenger with the client they booked under and the policy that would apply to a request. */
 type Row = Passenger & { client?: Client; policy?: Policy };
@@ -22,9 +23,10 @@ const link = "font-medium text-brand hover:underline";
 const SHOWN = 50; // errors listed on screen; the rest are in the download
 const people = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "passenger" : "passengers"}`;
 
-function UploadModal({ onClose, onSaved }: { onClose: () => void; onSaved: (m: string) => void }) {
-  const { data: lists } = useData<ListItem[]>("/lists");
-  const { data: clients } = useData<Client[]>("/clients");
+function UploadModal({ clients, onClose, onSaved }: { clients: Client[]; onClose: () => void; onSaved: (m: string) => void }) {
+  const { all: cabins } = useList("Cabin Types");
+  const { all: classes } = useList("Ticket Classes");
+  const lists = cabins && classes && [...cabins, ...classes];
   const { busy, error, save } = useSave();
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
@@ -32,7 +34,7 @@ function UploadModal({ onClose, onSaved }: { onClose: () => void; onSaved: (m: s
   const [ready, setReady] = useState<NewPassenger[]>([]);
 
   async function pick(file?: File) {
-    if (!file || !lists || !clients) return;
+    if (!file || !lists) return;
     setName(file.name); setErrors([]); setReady([]); setProblem("");
     if (!/\.csv$/i.test(file.name)) return setProblem("Please choose a CSV file. In Excel, use Save As and pick CSV.");
     if (file.size > 5 * 1048576) return setProblem("This file is bigger than 5 MB. Split it into smaller files.");
@@ -45,7 +47,7 @@ function UploadModal({ onClose, onSaved }: { onClose: () => void; onSaved: (m: s
     <Modal title="Upload Disrupted Passengers" onClose={onClose}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-field px-4 py-3"><p className="text-[13px] text-ink-2">Start from the template so the headings match.</p><button type="button" onClick={() => downloadCsv("disrupted-passengers-template", [...COLUMNS, ...EXTRA], [[...EXAMPLE.slice(0, 11), "", "", "International", ""]])} className="font-medium text-brand hover:underline">Download template</button></div>
       <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void pick(e.dataTransfer.files[0]); }} className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[#c3c9ce] px-4 py-8 text-center hover:border-brand has-focus-visible:outline-2 has-focus-visible:outline-brand">
-        <input type="file" accept=".csv" aria-label="Passenger file" disabled={!lists || !clients} className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+        <input type="file" accept=".csv" aria-label="Passenger file" disabled={!lists} className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
         {name ? <FileSpreadsheet className="size-7 text-brand" aria-hidden /> : <Upload className="size-7 text-brand" aria-hidden />}
         <span className="max-w-full font-semibold break-words text-brand">{name || "Choose a file or drop it here"}</span>
         <span className="text-xs text-muted">{name ? "Choose another file to replace it" : "CSV, up to 5,000 passengers and 5 MB"}</span>
@@ -126,7 +128,7 @@ export default function Passengers() {
           { head: <span className="sr-only">Actions</span>, className: "text-right", cell: (p) => <Menu label={`Actions for ${p.first} ${p.last}, ${p.pnr}`} trigger={<span className="block rounded p-1.5 hover:bg-line"><EllipsisVertical className="size-4" /></span>}>{(close) => <><MenuItem onClick={() => { close(); setOpen(p); }}>View details</MenuItem>{p.status === "Active" ? <MenuItem danger onClick={() => { close(); setStop(p); }}>Stop access</MenuItem> : <MenuItem onClick={() => { close(); void setStatus(p, "Active"); }}>Give access again</MenuItem>}</>}</Menu> }]} />
         <Pager page={at} size={size} total={rows.length} onPage={setPage} onSize={setSize} />
       </Card>
-      {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={(m) => { setUploading(false); toast(m); void reload(); }} />}
+      {uploading && <UploadModal clients={clients} onClose={() => setUploading(false)} onSaved={(m) => { setUploading(false); toast(m); void reload(); }} />}
       {open && <DetailsModal p={open} onClose={() => setOpen(null)} />}
       {stop && <Confirm title="Stop this passenger's access?" text={`${stop.first} ${stop.last} (${stop.pnr}) will be signed out of the passenger app straight away. You can give access again later.`} action="Stop access" onClose={() => setStop(null)} onConfirm={() => setStatus(stop, "Inactive")} />}
     </>

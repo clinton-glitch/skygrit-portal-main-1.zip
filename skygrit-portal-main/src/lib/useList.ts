@@ -3,9 +3,9 @@ import { useData } from "./useData";
 
 /* One of the lists from Settings, Lists. all is in order (cabins: lowest first) and includes choices that are switched off.
    active holds the names that can be chosen now. all is undefined while it loads. */
-export function useList(name: string) {
-  const { data } = useData<ListItem[]>("/lists");
-  const all = data?.filter((x) => x.list === name).sort((a, b) => a.order - b.order);
+export function useList(name: string, needed = true) {
+  const { data } = useData<ListItem[]>(`/lists/${encodeURIComponent(name)}`, needed);
+  const all = data?.slice().sort((a, b) => a.order - b.order);
   return { all, active: all?.filter((x) => x.active).map((x) => x.label) ?? [] };
 }
 

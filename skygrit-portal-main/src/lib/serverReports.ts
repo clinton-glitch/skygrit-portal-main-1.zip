@@ -32,14 +32,101 @@ interface Sla {
 const num = (n: number) => n.toLocaleString("en-NG");
 const pct = (n: number | null | undefined) => (n == null ? "No data yet" : `${n}%`);
 
-async function build(): Promise<Record<string, Report>> {
-  const [rows, roster, sent, log, board] = await Promise.all([
-    all<Row>("/requests"),
-    passengers(),
-    stats(),
-    deliveries(),
-    http<{ sla: Sla | null; overdueNow: number }>("/dashboard"),
-  ]);
+async function cancellations(): Promise<Report> {
+  const roster = await passengers();
+  const flights = [...new Set(roster.map((p) => p.flight + p.departs))].map((k) => roster.filter((p) => p.flight + p.departs === k));
+  const type = (t: string) => roster.filter((p) => p.disruption === t).length;
+  return {
+    stats: [
+      ["Disrupted Passengers", num(roster.length), "user", "blue"],
+      ["On Cancelled Flights", num(type("Cancellation")), "alert", "red"],
+      ["On Delayed Flights", num(type("Delay")), "clock", "yellow"],
+      ["Flights Affected", num(flights.length), "plane", "blue"],
+    ],
+    blocks: [
+      {
+        kind: "table",
+        title: "Disrupted Flights",
+        more: "Download CSV",
+        head: ["Flight No", "Route", "Departure", "Disruption", "Passengers"],
+        rows: flights.map(([p, ...rest]) => [p.flight, `${p.from} → ${p.to}`, p.departs, p.disruption, num(rest.length + 1)]),
+      },
+    ],
+  };
+}
+
+async function communication(): Promise<Report> {
+  const [sent, log] = await Promise.all([stats(), deliveries()]);
+  const s = sent.byStatus;
+  return {
+    stats: [
+      ["Messages (30 Days)", num(sent.total), "message", "blue"],
+      ["Sent", num(s.SENT ?? 0), "send", "green"],
+      ["Failed", num(s.FAILED ?? 0), "alert", "red"],
+      ["Channel Not Set Up", num(s.NOT_CONFIGURED ?? 0), "warn", "yellow"],
+    ],
+    blocks: [
+      ...(Object.keys(sent.byChannel).length
+        ? [
+            {
+              kind: "units" as const,
+              title: "By Channel (30 Days)",
+              units: Object.entries(sent.byChannel).map(([name, n]) => ({
+                name: name === "SMS" ? name : name === "WHATSAPP" ? "WhatsApp" : words(name),
+                items: Object.entries(n).map(([k, v]) => [RESULTS[k] ?? words(k), num(v), k === "SENT" ? GREEN : k === "FAILED" ? RED : AMBER]) as [
+                  string,
+                  string,
+                  string,
+                ][],
+              })),
+            },
+          ]
+        : []),
+      {
+        kind: "table",
+        title: "Messages Not Delivered",
+        more: "Download CSV",
+        head: ["Message", "Recipient", "Channel", "Result", "Reason", "Time"],
+        rows: log
+          .filter((d) => ["Failed", "Not set up"].includes(d.status))
+          .map((d) => [d.template, d.recipient, d.channel, d.status, d.reason || "-", d.sentAt]),
+      },
+    ],
+  };
+}
+
+async function compliance(): Promise<Report> {
+  const [sent, board] = await Promise.all([stats(), http<{ sla: Sla | null; overdueNow: number }>("/dashboard")]);
+  const notices = sent.disruptionNotices,
+    sla = board.sla;
+  return {
+    columns: 3,
+    stats: [
+      ["First Response on Time", pct(sla?.firstResponse.percent), "clock", "blue"],
+      ["Disruption Notices on Time", pct(notices?.percentWithinTarget), "message", "green"],
+      ["Overdue Requests", num(board.overdueNow), "warn", "red"],
+    ],
+    blocks: [
+      {
+        kind: "table",
+        title: "Time Targets (Last 30 Days)",
+        more: "Download CSV",
+        head: ["Request Type", "Target", "Finished", "On Time", "Open Past Target"],
+        rows: (sla?.resolution ?? []).map((r) => [
+          words(r.category),
+          `${r.targetHours} hours${r.targetPercent ? `, ${r.targetPercent}% of requests` : ""}`,
+          num(r.finished),
+          pct(r.percent),
+          num(r.openPastTarget),
+        ]),
+      },
+    ],
+  };
+}
+
+/* The other tabs are all worked out from the requests. */
+async function fromRequests(tab: string): Promise<Report> {
+  const rows = await all<Row>("/requests");
   const own = serverUser()?.tenant.defaultCurrency ?? "NGN";
   const price = (minor: number, currency: string) => `${currency === "NGN" ? "₦" : `${currency} `}${num(major(minor))}`;
   /* Totals only add up amounts in the airline's own currency. */
@@ -74,6 +161,7 @@ async function build(): Promise<Record<string, Report>> {
     ["In Progress", num(of(list, "In Progress").length), "trend", "blue"],
     ["Approved", num(of(list, "Approved").length), "check", "green"],
     ["Declined", num(of(list, "Declined").length), "alert", "red"],
+    ["Cancelled by Passenger", num(of(list, "Cancelled").length), "alert", "yellow"],
   ];
   const byUnit = (list: Row[]) =>
     [...new Set(list.map((r) => r.businessUnitName ?? "No business unit"))].map((name) => ({
@@ -82,38 +170,16 @@ async function build(): Promise<Record<string, Report>> {
     }));
   const refunds = kind("REFUND"),
     paid = rows.filter((r) => r.status === "SUCCESSFUL" && r.amountMinor);
-  const flights = [...new Set(roster.map((p) => p.flight + p.departs))].map((k) => roster.filter((p) => p.flight + p.departs === k));
-  const type = (t: string) => roster.filter((p) => p.disruption === t).length;
-  const notices = sent.disruptionNotices,
-    sla = board.sla,
-    s = sent.byStatus;
   const simple = (label: string, c: string, icon: string): Report => ({
     columns: 3,
     stats: counts(label, kind(c), icon),
     blocks: [table(label, kind(c))],
   });
-  return {
+  const tabs: Record<string, Report> = {
     Overview: {
       columns: 3,
       stats: [...counts("Requests", rows, "file"), ["Paid Out", money(paid), "naira", "green"]],
       blocks: [table("Latest Requests", rows.slice(0, 20))],
-    },
-    Cancellations: {
-      stats: [
-        ["Disrupted Passengers", num(roster.length), "user", "blue"],
-        ["On Cancelled Flights", num(type("Cancellation")), "alert", "red"],
-        ["On Delayed Flights", num(type("Delay")), "clock", "yellow"],
-        ["Flights Affected", num(flights.length), "plane", "blue"],
-      ],
-      blocks: [
-        {
-          kind: "table",
-          title: "Disrupted Flights",
-          more: "Download CSV",
-          head: ["Flight No", "Route", "Departure", "Disruption", "Passengers"],
-          rows: flights.map(([p, ...rest]) => [p.flight, `${p.from} → ${p.to}`, p.departs, p.disruption, num(rest.length + 1)]),
-        },
-      ],
     },
     Refund: {
       stats: [
@@ -133,7 +199,7 @@ async function build(): Promise<Record<string, Report>> {
                   items: [
                     [
                       "Not paid yet",
-                      `${num(list.length - of(list, "Approved", "Declined").length)} (${money(list.filter((r) => !["Approved", "Declined"].includes(state(r))))})`,
+                      `${num(list.length - of(list, "Approved", "Declined", "Cancelled").length)} (${money(list.filter((r) => !["Approved", "Declined", "Cancelled"].includes(state(r))))})`,
                       AMBER,
                     ],
                     ["Paid", `${num(of(list, "Approved").length)} (${money(of(list, "Approved"))})`, GREEN],
@@ -171,68 +237,13 @@ async function build(): Promise<Record<string, Report>> {
         table("Payments", paid),
       ],
     },
-    Communication: {
-      stats: [
-        ["Messages (30 Days)", num(sent.total), "message", "blue"],
-        ["Sent", num(s.SENT ?? 0), "send", "green"],
-        ["Failed", num(s.FAILED ?? 0), "alert", "red"],
-        ["Channel Not Set Up", num(s.NOT_CONFIGURED ?? 0), "warn", "yellow"],
-      ],
-      blocks: [
-        ...(Object.keys(sent.byChannel).length
-          ? [
-              {
-                kind: "units" as const,
-                title: "By Channel (30 Days)",
-                units: Object.entries(sent.byChannel).map(([name, n]) => ({
-                  name: name === "SMS" ? name : name === "WHATSAPP" ? "WhatsApp" : words(name),
-                  items: Object.entries(n).map(([k, v]) => [RESULTS[k] ?? words(k), num(v), k === "SENT" ? GREEN : k === "FAILED" ? RED : AMBER]) as [
-                    string,
-                    string,
-                    string,
-                  ][],
-                })),
-              },
-            ]
-          : []),
-        {
-          kind: "table",
-          title: "Messages Not Delivered",
-          more: "Download CSV",
-          head: ["Message", "Recipient", "Channel", "Result", "Reason", "Time"],
-          rows: log
-            .filter((d) => ["Failed", "Not set up"].includes(d.status))
-            .map((d) => [d.template, d.recipient, d.channel, d.status, d.reason || "-", d.sentAt]),
-        },
-      ],
-    },
-    Compliance: {
-      columns: 3,
-      stats: [
-        ["First Response on Time", pct(sla?.firstResponse.percent), "clock", "blue"],
-        ["Disruption Notices on Time", pct(notices?.percentWithinTarget), "message", "green"],
-        ["Overdue Requests", num(board.overdueNow), "warn", "red"],
-      ],
-      blocks: [
-        {
-          kind: "table",
-          title: "Time Targets (Last 30 Days)",
-          more: "Download CSV",
-          head: ["Request Type", "Target", "Finished", "On Time", "Open Past Target"],
-          rows: (sla?.resolution ?? []).map((r) => [
-            words(r.category),
-            `${r.targetHours} hours${r.targetPercent ? `, ${r.targetPercent}% of requests` : ""}`,
-            num(r.finished),
-            pct(r.percent),
-            num(r.openPastTarget),
-          ]),
-        },
-      ],
-    },
     Accommodation: simple("Accommodation Requests", "ACCOMMODATION", "bed"),
     Rebooking: simple("Rebooking Requests", "REBOOKING", "plane"),
     Reprotection: simple("Reprotection Requests", "REPROTECTION", "shield"),
   };
+  return tabs[tab];
 }
 
-export const reports: Record<string, Area> = { reports: { get: build } };
+/* Each tab only asks the server for what it shows. */
+const OTHERS: Record<string, () => Promise<Report>> = { Cancellations: cancellations, Communication: communication, Compliance: compliance };
+export const reports: Record<string, Area> = { reports: { get: async ([tab]) => (OTHERS[tab] ? OTHERS[tab]() : fromRequests(tab)) } };
