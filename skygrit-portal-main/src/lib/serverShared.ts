@@ -17,7 +17,7 @@ interface Page<T> {
   totalPages: number;
 }
 export async function all<T>(path: string): Promise<T[]> {
-  const page = (n: number) => http<Page<T>>(`${path}?size=100&page=${n}`);
+  const page = (n: number) => http<Page<T>>(`${path}${path.includes("?") ? "&" : "?"}size=100&page=${n}`);
   const first = await page(0),
     rows = [...first.content];
   for (let n = 1; n < first.totalPages; n += 5)

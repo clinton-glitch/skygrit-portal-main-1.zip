@@ -1,10 +1,12 @@
 import type { Report, StatTuple } from "../data/reports";
 import type { RequestRow } from "../types";
+import { inRange } from "./format";
+import type { Range } from "./format";
 import { http, serverUser } from "./http";
 import { STATES, passengers } from "./server";
 import type { ApiSummary } from "./server";
 import { RESULTS, deliveries, stats } from "./serverMessages";
-import { all, major, stamp, words } from "./serverShared";
+import { all, major, stamp, utc, words } from "./serverShared";
 import type { Area } from "./serverShared";
 
 /* Every figure in Reports is worked out here from the server's own records. Nothing is made up: a figure the server doesn't have isn't shown. */
@@ -32,11 +34,31 @@ interface Sla {
 const num = (n: number) => n.toLocaleString("en-NG");
 const pct = (n: number | null | undefined) => (n == null ? "No data yet" : `${n}%`);
 
-async function cancellations(): Promise<Report> {
-  const roster = await passengers();
+/* The chosen dates as the server wants them: UTC times, with an end that isn't included. Dates are days in the airline's own time. */
+const DAY = 86_400_000,
+  LONGEST = 1825 * DAY; // the server refuses more than five years
+const after = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
+const midnight = (day: string) => Date.parse(utc(`${day} 00:00`));
+function period({ from, to }: Range) {
+  if (!from && !to) return null;
+  const end = to ? midnight(after(to)) : Math.max(Date.now(), midnight(after(from)));
+  const start = Math.max(from ? midnight(from) : 0, end - LONGEST);
+  return { start: new Date(start).toISOString(), end: new Date(end).toISOString() };
+}
+const query = (range: Range, from = "from", to = "to") => {
+  const p = period(range);
+  return p ? `${from}=${p.start}&${to}=${p.end}` : "";
+};
+const submitted = (range: Range) => query(range, "submittedFrom", "submittedTo");
+/* These figures cover the last 30 days until staff choose dates. */
+const recent = (title: string, range: Range) => (period(range) ? title : `${title} (Last 30 Days)`);
+
+async function cancellations(range: Range): Promise<Report> {
+  const roster = (await passengers()).filter((p) => inRange(p.departs, range));
   const flights = [...new Set(roster.map((p) => p.flight + p.departs))].map((k) => roster.filter((p) => p.flight + p.departs === k));
   const type = (t: string) => roster.filter((p) => p.disruption === t).length;
   return {
+    dates: "By departure date",
     stats: [
       ["Disrupted Passengers", num(roster.length), "user", "blue"],
       ["On Cancelled Flights", num(type("Cancellation")), "alert", "red"],
@@ -55,12 +77,14 @@ async function cancellations(): Promise<Report> {
   };
 }
 
-async function communication(): Promise<Report> {
-  const [sent, log] = await Promise.all([stats(), deliveries()]);
+async function communication(range: Range): Promise<Report> {
+  const dates = query(range);
+  const [sent, log] = await Promise.all([stats(dates || undefined), deliveries(dates)]);
   const s = sent.byStatus;
   return {
+    dates: "By date sent",
     stats: [
-      ["Messages (30 Days)", num(sent.total), "message", "blue"],
+      [recent("Messages", range), num(sent.total), "message", "blue"],
       ["Sent", num(s.SENT ?? 0), "send", "green"],
       ["Failed", num(s.FAILED ?? 0), "alert", "red"],
       ["Channel Not Set Up", num(s.NOT_CONFIGURED ?? 0), "warn", "yellow"],
@@ -70,7 +94,7 @@ async function communication(): Promise<Report> {
         ? [
             {
               kind: "units" as const,
-              title: "By Channel (30 Days)",
+              title: recent("By Channel", range),
               units: Object.entries(sent.byChannel).map(([name, n]) => ({
                 name: name === "SMS" ? name : name === "WHATSAPP" ? "WhatsApp" : words(name),
                 items: Object.entries(n).map(([k, v]) => [RESULTS[k] ?? words(k), num(v), k === "SENT" ? GREEN : k === "FAILED" ? RED : AMBER]) as [
@@ -95,21 +119,28 @@ async function communication(): Promise<Report> {
   };
 }
 
-async function compliance(): Promise<Report> {
-  const [sent, board] = await Promise.all([stats(), http<{ sla: Sla | null; overdueNow: number }>("/dashboard")]);
+async function compliance(range: Range): Promise<Report> {
+  const dates = query(range);
+  /* The dashboard only counts what is overdue today, so the overdue card counts the requests sent in these dates. */
+  const [sent, board, overdue] = await Promise.all([
+    stats(dates || undefined),
+    http<{ sla: Sla | null }>(`/dashboard${dates && `?${dates}`}`),
+    http<{ totalElements: number }>(`/requests?overdue=true&page=0&size=1&${submitted(range)}`),
+  ]);
   const notices = sent.disruptionNotices,
     sla = board.sla;
   return {
+    dates: "By date sent",
     columns: 3,
     stats: [
       ["First Response on Time", pct(sla?.firstResponse.percent), "clock", "blue"],
       ["Disruption Notices on Time", pct(notices?.percentWithinTarget), "message", "green"],
-      ["Overdue Requests", num(board.overdueNow), "warn", "red"],
+      ["Overdue Requests", num(overdue.totalElements), "warn", "red"],
     ],
     blocks: [
       {
         kind: "table",
-        title: "Time Targets (Last 30 Days)",
+        title: recent("Time Targets", range),
         more: "Download CSV",
         head: ["Request Type", "Target", "Finished", "On Time", "Open Past Target"],
         rows: (sla?.resolution ?? []).map((r) => [
@@ -125,8 +156,8 @@ async function compliance(): Promise<Report> {
 }
 
 /* The other tabs are all worked out from the requests. */
-async function fromRequests(tab: string): Promise<Report> {
-  const rows = await all<Row>("/requests");
+async function fromRequests(tab: string, range: Range): Promise<Report> {
+  const rows = await all<Row>(`/requests?${submitted(range)}`);
   const own = serverUser()?.tenant.defaultCurrency ?? "NGN";
   const price = (minor: number, currency: string) => `${currency === "NGN" ? "₦" : `${currency} `}${num(major(minor))}`;
   /* Totals only add up amounts in the airline's own currency. */
@@ -170,12 +201,12 @@ async function fromRequests(tab: string): Promise<Report> {
     }));
   const refunds = kind("REFUND"),
     paid = rows.filter((r) => r.status === "SUCCESSFUL" && r.amountMinor);
-  const simple = (label: string, c: string, icon: string): Report => ({
+  const simple = (label: string, c: string, icon: string): Omit<Report, "dates"> => ({
     columns: 3,
     stats: counts(label, kind(c), icon),
     blocks: [table(label, kind(c))],
   });
-  const tabs: Record<string, Report> = {
+  const tabs: Record<string, Omit<Report, "dates">> = {
     Overview: {
       columns: 3,
       stats: [...counts("Requests", rows, "file"), ["Paid Out", money(paid), "naira", "green"]],
@@ -241,9 +272,17 @@ async function fromRequests(tab: string): Promise<Report> {
     Rebooking: simple("Rebooking Requests", "REBOOKING", "plane"),
     Reprotection: simple("Reprotection Requests", "REPROTECTION", "shield"),
   };
-  return tabs[tab];
+  return { ...tabs[tab], dates: "By date submitted" };
 }
 
 /* Each tab only asks the server for what it shows. */
-const OTHERS: Record<string, () => Promise<Report>> = { Cancellations: cancellations, Communication: communication, Compliance: compliance };
-export const reports: Record<string, Area> = { reports: { get: async ([tab]) => (OTHERS[tab] ? OTHERS[tab]() : fromRequests(tab)) } };
+const OTHERS: Record<string, (range: Range) => Promise<Report>> = { Cancellations: cancellations, Communication: communication, Compliance: compliance };
+export const reports: Record<string, Area> = {
+  reports: {
+    get: async ([tab], asked) => {
+      const range = { from: asked.get("from") ?? "", to: asked.get("to") ?? "" };
+      if (range.from && range.to && range.from > range.to) throw new Error("The From date must be before the To date.");
+      return { ...(await (OTHERS[tab] ? OTHERS[tab](range) : fromRequests(tab, range))), range };
+    },
+  },
+};

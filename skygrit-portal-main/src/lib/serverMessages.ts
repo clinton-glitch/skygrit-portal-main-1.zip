@@ -153,10 +153,11 @@ export const RESULTS: Record<string, string> = {
   NOT_CONFIGURED: "Not set up",
   OPTED_OUT: "Opted out",
 };
-export const stats = (days = 30) => http<Stats>(`/notifications/deliveries/stats?from=${new Date(Date.now() - days * 86_400_000).toISOString()}`);
-/* The newest 300 attempts. */
-export async function deliveries(): Promise<Delivery[]> {
-  const page = (n: number) => http<{ content: ApiDelivery[]; totalPages: number }>(`/notifications/deliveries?size=100&page=${n}`);
+const lastDays = (days: number) => `from=${new Date(Date.now() - days * 86_400_000).toISOString()}`;
+export const stats = (period = lastDays(30)) => http<Stats>(`/notifications/deliveries/stats?${period}`);
+/* The newest 300 attempts, in a period such as "from=2026-12-01T00:00:00Z" when one is given. */
+export async function deliveries(period = ""): Promise<Delivery[]> {
+  const page = (n: number) => http<{ content: ApiDelivery[]; totalPages: number }>(`/notifications/deliveries?${period && `${period}&`}size=100&page=${n}`);
   const [first, names] = await Promise.all([page(0), all<ApiTemplate>("/notifications/templates").catch(() => [])]);
   const more = await Promise.all(Array.from({ length: Math.min(2, first.totalPages - 1) }, (_, i) => page(i + 1)));
   return [first, ...more]
@@ -195,7 +196,7 @@ interface ApiChannel {
 const PROVIDERS: Record<string, string> = { SMTP: "SMTP", SENDGRID: "SendGrid" };
 const minutes = (n: number) => `${n} ${n === 1 ? "minute" : "minutes"}`;
 async function channels(): Promise<Channel[]> {
-  const [saved, day] = await Promise.all([http<ApiChannel[]>("/channel-setting/all"), stats(1).catch(() => null)]);
+  const [saved, day] = await Promise.all([http<ApiChannel[]>("/channel-setting/all"), stats(lastDays(1)).catch(() => null)]);
   return (["EMAIL", "SMS"] as const).map((code) => {
     const c = saved.find((x) => x.channel === code),
       n = day?.byChannel[code] ?? {};
